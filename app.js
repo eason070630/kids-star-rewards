@@ -52,13 +52,34 @@
       </section>
       <section class="school-card" id="grade-students" hidden></section>
       <section class="school-card" id="student-password" hidden></section>
+      <section class="school-card" style="text-align:center">
+        <h2>🏆 星星排行榜</h2>
+        <p class="school-muted">看看全校同学收集了多少星星！</p>
+        <button class="school-btn" id="open-public-leaderboard">查看排行榜</button>
+        <div id="public-leaderboard" hidden style="text-align:left;margin-top:16px"></div>
+      </section>
       <details class="school-card" style="cursor:pointer">
         <summary style="font-weight:800">👑 管理员登录</summary>
         <form id="admin-login" style="margin-top:16px"><label class="school-label">管理员邮箱</label><input class="school-input" name="email" type="email" required autocomplete="username"><label class="school-label">密码</label><input class="school-input" name="password" type="password" required autocomplete="current-password"><button class="school-btn alt">管理员登录</button></form>
       </details>
       <p class="school-error" role="alert">${esc(message)}</p>`;
     $('#school-main').querySelectorAll('[data-grade]').forEach(b=>b.onclick=()=>openGrade(Number(b.dataset.grade)));
+    $('#open-public-leaderboard').onclick=()=>loadPublicLeaderboard();
     $('#admin-login').addEventListener('submit', async e => { e.preventDefault(); const f=new FormData(e.currentTarget); await login(String(f.get('email')).trim(),String(f.get('password')),false); });
+  }
+
+  async function loadPublicLeaderboard() {
+    const panel=$('#public-leaderboard');
+    panel.hidden=false;
+    panel.innerHTML='<p class="school-muted">正在读取排行榜...</p>';
+    const {data,error}=await db.from('student_profiles')
+      .select('display_name,grade,avatar_url,star_balance')
+      .order('star_balance',{ascending:false})
+      .order('display_name',{ascending:true});
+    if(error){panel.innerHTML=`<p class="school-error">读取排行榜失败：${esc(error.message)}</p>`;return;}
+    if(!data||!data.length){panel.innerHTML='<p class="school-muted">目前还没有排行榜资料。</p>';return;}
+    const medals=['🥇','🥈','🥉'];
+    panel.innerHTML=`<div class="leaderboard-list">${data.map((s,i)=>`<div class="leaderboard-item"><div class="leaderboard-rank">${medals[i]||('#'+(i+1))}</div>${s.avatar_url?`<img class="leaderboard-avatar" src="${esc(s.avatar_url)}" alt="">`:'<span class="leaderboard-avatar">🌟</span>'}<div class="leaderboard-info"><strong>${esc(s.display_name)}</strong><small>${Number(s.grade)}年级</small></div><div class="leaderboard-score">⭐ ${Number(s.star_balance)||0}<small>可用星星</small></div></div>`).join('')}</div>`;
   }
 
   async function openGrade(grade) {
