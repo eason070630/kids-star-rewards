@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FFB020" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="闪闪星星屋" />
+  <meta name="description" content="给小孩子自己记录优异表现、攒星星兑换奖励的可爱应用，永久免费、支持离线与添加到手机桌面。" />
+  <title>闪闪星星屋 · 宝贝表现与奖励乐园</title>
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="brand" role="button" tabindex="0" id="brand-home-btn" aria-label="回到首页">
+        <img src="./icons/icon.svg" alt="" class="brand-logo" />
+        <div class="brand-text">
+          <div class="brand-title">闪闪星星屋</div>
+          <div class="brand-subtitle" id="header-date">今天也要闪闪发光 ✨</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" id="kid-switch-chip" title="切换宝贝" aria-label="切换宝贝">
+          <span id="header-kid-avatar">🐻</span>
+          <span id="header-kid-name" class="chip-name">小宝贝</span>
+          <span class="chip-caret" aria-hidden="true">▾</span>
+        </button>
+        <button class="icon-btn round" id="sound-toggle-btn" title="音效开关" aria-label="音效开关">
+          <span id="sound-icon">🔔</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main class="main-content" id="main-content">
+      <!-- Tab 1: Home / Record Good Behavior -->
+      <section id="tab-home" class="tab-panel active" aria-label="记表现">
+        <!-- Hero Star Balance Card -->
+        <div class="hero-card">
+          <div class="hero-deco deco-1" aria-hidden="true">✨</div>
+          <div class="hero-deco deco-2" aria-hidden="true">☁️</div>
+          <div class="hero-top">
+            <div class="hero-profile">
+              <div class="hero-avatar" id="hero-avatar">🐻</div>
+              <div class="hero-greeting">
+                <div class="hero-name" id="hero-name">小宝贝，你好呀！</div>
+                <div class="hero-motto" id="hero-motto">每一点小进步，都值得被看见</div>
+              </div>
+            </div>
+            <div class="level-badge" id="level-badge">Lv.1 星星小萌芽</div>
+          </div>
+
+          <div class="hero-stats">
+            <div class="star-balance-box">
+              <div class="star-balance-label">我的可用星星</div>
+              <div class="star-balance-value">
+                <span class="big-star-icon" aria-hidden="true">⭐</span>
+                <span id="star-balance">0</span>
+              </div>
+            </div>
+            <div class="mini-stats-col">
+              <div class="mini-stat">
+                <span class="mini-stat-label">今日获得</span>
+                <span class="mini-stat-value" id="today-stars">+0</span>
+              </div>
+              <div class="mini-stat">
+                <span class="mini-stat-label">连续打卡</span>
+                <span class="mini-stat-value" id="streak-days">0 天</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="level-progress-wrap">
+            <div class="level-progress-text">
+              <span id="level-progress-label">距离下一级还需要 20 颗星星</span>
+              <span id="total-earned-label">累计 0 ⭐</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill gold" id="level-progress-bar" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Custom Good Deed Callout -->
+        <button class="custom-deed-banner" id="open-custom-deed-btn">
+          <span class="banner-icon">🌈</span>
+          <div class="banner-text">
+            <div class="banner-title">我做了一件超棒的事！</div>
+            <div class="banner-sub" id="custom-deed-sub">自己写下来，马上给自己加星星 ✨</div>
+          </div>
+          <span class="banner-arrow" aria-hidden="true">记一笔 ›</span>
+        </button>
+
+        <!-- Category Filter Chips -->
+        <div class="section-header">
+          <h2 class="section-title">点一点，记录今日好表现</h2>
+          <span class="section-hint" id="today-done-count">今日已完成 0 项</span>
+        </div>
+        <div class="chip-scroll" id="task-category-chips" role="tablist" aria-label="表现分类"></div>
+
+        <!-- Task Cards Grid -->
+        <div class="task-grid" id="task-grid"></div>
+      </section>
+
+      <!-- Tab 2: Rewards Shop & Vouchers -->
+      <section id="tab-rewards" class="tab-panel" aria-label="换奖励">
+        <div class="rewards-top-card">
+          <div class="rewards-balance-row">
+            <div>
+              <div class="rewards-balance-label">当前可兑换星星</div>
+              <div class="rewards-balance-num"><span>⭐</span> <span id="rewards-star-balance">0</span></div>
+            </div>
+            <div class="segmented" role="tablist" aria-label="奖励视图">
+              <button class="seg-btn active" data-reward-view="shop" id="seg-shop">🎁 奖励屋</button>
+              <button class="seg-btn" data-reward-view="vouchers" id="seg-vouchers">
+                🎟️ 兑换券
+                <span class="pill-count" id="pending-voucher-count" hidden>0</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="rewards-shop-view">
+          <div class="section-header">
+            <h2 class="section-title">用努力换心仪小奖励</h2>
+            <span class="section-hint" id="affordable-hint">继续加油哦！</span>
+          </div>
+          <div class="reward-grid" id="reward-grid"></div>
+        </div>
+
+        <div id="rewards-vouchers-view" hidden>
+          <div class="section-header">
+            <h2 class="section-title">我的奖励兑换券</h2>
+            <span class="section-hint">给爸爸妈妈看就能兑现啦</span>
+          </div>
+          <div class="voucher-list" id="voucher-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 3: Growth Book (Calendar, Badges, History) -->
+      <section id="tab-growth" class="tab-panel" aria-label="成长册">
+        <!-- Monthly Calendar -->
+        <div class="card">
+          <div class="card-header-row">
+            <button class="icon-btn round sm" id="cal-prev-btn" aria-label="上个月">‹</button>
+            <h2 class="card-title" id="cal-month-title">2026年12月</h2>
+            <button class="icon-btn round sm" id="cal-next-btn" aria-label="下个月">›</button>
+          </div>
+          <div class="cal-weekdays" aria-hidden="true">
+            <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+          </div>
+          <div class="cal-grid" id="cal-grid"></div>
+          <div class="cal-day-detail" id="cal-day-detail"></div>
+        </div>
+
+        <!-- Achievement Badges -->
+        <div class="card">
+          <div class="card-header-row">
+            <h2 class="card-title">🏅 我的闪光勋章</h2>
+            <span class="section-hint" id="badges-summary">已解锁 0/8</span>
+          </div>
+          <div class="badges-grid" id="badges-grid"></div>
+        </div>
+
+        <!-- Records History -->
+        <div class="card">
+          <div class="card-header-row">
+            <h2 class="card-title">📜 成长足迹</h2>
+            <div class="mini-filter-group" id="history-filters">
+              <button class="filter-pill active" data-filter="all">全部</button>
+              <button class="filter-pill" data-filter="earn">赚星</button>
+              <button class="filter-pill" data-filter="spend">兑换</button>
+            </div>
+          </div>
+          <div class="history-list" id="history-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Parent Corner -->
+      <section id="tab-parent" class="tab-panel" aria-label="家长区">
+        <!-- PIN Lock Screen -->
+        <div id="parent-lock-view" class="card lock-card" hidden>
+          <div class="lock-icon">🔐</div>
+          <h2 class="lock-title">家长小管家</h2>
+          <p class="lock-desc">输入 4 位家长密码以管理任务、奖励与数据<br/><span class="lock-hint">首次默认密码：<strong>1234</strong>（进入后可修改或关闭密码）</span></p>
+          <div class="pin-dots" id="pin-dots" aria-label="密码输入进度">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <div class="pin-error" id="pin-error" aria-live="polite"></div>
+          <div class="pin-keypad" id="pin-keypad">
+            <button data-key="1">1</button>
+            <button data-key="2">2</button>
+            <button data-key="3">3</button>
+            <button data-key="4">4</button>
+            <button data-key="5">5</button>
+            <button data-key="6">6</button>
+            <button data-key="7">7</button>
+            <button data-key="8">8</button>
+            <button data-key="9">9</button>
+            <button data-key="clear" class="key-fn">清空</button>
+            <button data-key="0">0</button>
+            <button data-key="back" class="key-fn">⌫</button>
+          </div>
+        </div>
+
+        <!-- Unlocked Parent Panel -->
+        <div id="parent-unlocked-view">
+          <div class="parent-banner card">
+            <div>
+              <h2 class="card-title">👑 家长管理中心</h2>
+              <p class="muted-text">设置任务、奖励、宝贝档案和永久备份</p>
+            </div>
+            <button class="btn ghost sm" id="lock-parent-btn">🔒 锁定</button>
+          </div>
+
+          <!-- Pending Approvals -->
+          <div class="card" id="pending-section" hidden>
+            <div class="card-header-row">
+              <h3 class="card-title">📨 待确认的好表现 <span class="badge-dot" id="pending-count-badge">0</span></h3>
+            </div>
+            <div id="pending-list" class="manage-list"></div>
+          </div>
+
+          <!-- Multi-kid Management -->
+          <div class="card">
+            <div class="card-header-row">
+              <h3 class="card-title">👨‍👩‍👧‍👦 宝贝档案</h3>
+              <button class="btn primary sm" id="add-kid-btn">＋ 添加宝贝</button>
+            </div>
+            <div id="kids-list" class="kids-list"></div>
+          </div>
+
+          <!-- Quick Manual Star Adjustment -->
+          <div class="card">
+            <div class="card-header-row">
+              <h3 class="card-title">✨ 临时加减星星</h3>
+              <span class="section-hint" id="adjust-target-name">当前宝贝</span>
+            </div>
+            <div class="inline-form">
+              <input type="text" id="adjust-reason" class="input" placeholder="原因，例如：主动帮奶奶捶背" maxlength="40" />
+              <div class="adjust-row">
+                <input type="number" id="adjust-amount" class="input num-input" value="5" min="1" max="500" />
+                <button class="btn mint" id="adjust-add-btn">＋ 奖励</button>
+                <button class="btn coral" id="adjust-sub-btn">－ 扣除</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Manage Tasks -->
+          <div class="card">
+            <div class="card-header-row">
+              <h3 class="card-title">⭐ 管理好表现任务</h3>
+              <button class="btn primary sm" id="add-task-btn">＋ 新增任务</button>
+            </div>
+            <div id="manage-tasks-list" class="manage-list"></div>
+          </div>
+
+          <!-- Manage Rewards -->
+          <div class="card">
+            <div class="card-header-row">
+              <h3 class="card-title">🎁 管理奖励清单</h3>
+              <button class="btn primary sm" id="add-reward-btn">＋ 新增奖励</button>
+            </div>
+            <div id="manage-rewards-list" class="manage-list"></div>
+          </div>
+
+          <!-- Settings -->
+          <div class="card">
+            <h3 class="card-title" style="margin-bottom: 12px;">⚙️ 偏好与安全设置</h3>
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">自主模式 / 需家长确认自定义表现</div>
+                <div class="setting-desc">开启后，宝贝自己写的表现需要家长点确认后才加星星</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="setting-approval-mode" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">音效与鼓励提示音</div>
+                <div class="setting-desc">打卡和兑换奖励时播放清脆星星音效</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="setting-sound" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-label">家长区密码锁</div>
+                <div class="setting-desc">防止小朋友误改任务分数或删除记录</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="setting-pin-enabled" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="setting-row" id="change-pin-row">
+              <div>
+                <div class="setting-label">修改家长密码</div>
+                <div class="setting-desc">4 位数字（默认 1234）</div>
+              </div>
+              <button class="btn ghost sm" id="change-pin-btn">修改密码</button>
+            </div>
+          </div>
+
+          <!-- Backup & Sync -->
+          <div class="card">
+            <h3 class="card-title" style="margin-bottom: 6px;">💾 免费数据备份与换设备迁移</h3>
+            <p class="muted-text" style="margin-bottom: 12px;">所有记录安全保存在当前设备浏览器里，永久免费且不上传隐私。换手机或防止误删，可随时导出备份或复制口令发给微信自己。</p>
+            <div class="backup-actions">
+              <button class="btn sky" id="export-json-btn">⬇️ 导出备份文件</button>
+              <label class="btn mint file-label">
+                ⬆️ 导入备份文件
+                <input type="file" id="import-json-input" accept=".json,application/json" hidden />
+              </label>
+              <button class="btn lavender" id="copy-code-btn">📋 复制同步口令</button>
+              <button class="btn ghost" id="import-code-btn">🔑 粘贴口令恢复</button>
+            </div>
+          </div>
+
+          <!-- Add to Home Screen Guide -->
+          <div class="card install-guide">
+            <h3 class="card-title" style="margin-bottom: 8px;">📱 把它变成手机桌面“小程序”</h3>
+            <ul class="guide-list">
+              <li><strong>苹果 iPhone / iPad：</strong>用 Safari 打开网址 → 点底部「分享」按钮 → 选择「添加到主屏幕」。</li>
+              <li><strong>安卓手机：</strong>用浏览器打开网址 → 点右上角菜单 → 选择「添加到桌面 / 安装应用」。</li>
+              <li><strong>离线可用：</strong>打开一次后，没网络也能继续给宝贝打卡！</li>
+            </ul>
+            <button class="btn primary sm" id="pwa-install-btn" hidden>📲 一键安装到桌面</button>
+          </div>
+
+          <!-- Danger Zone -->
+          <div class="card danger-card">
+            <h3 class="card-title" style="margin-bottom: 8px;">🧹 重置区域</h3>
+            <div class="backup-actions">
+              <button class="btn ghost sm" id="reset-demo-btn">恢复示例任务与奖励</button>
+              <button class="btn danger sm" id="clear-all-btn">清空所有数据</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="bottom-nav" aria-label="主导航">
+      <button class="nav-btn active" data-tab="home">
+        <span class="nav-icon">⭐</span>
+        <span class="nav-label">记表现</span>
+      </button>
+      <button class="nav-btn" data-tab="rewards">
+        <span class="nav-icon">🎁</span>
+        <span class="nav-label">换奖励</span>
+      </button>
+      <button class="nav-btn" data-tab="growth">
+        <span class="nav-icon">📘</span>
+        <span class="nav-label">成长册</span>
+      </button>
+      <button class="nav-btn" data-tab="parent">
+        <span class="nav-icon">👑</span>
+        <span class="nav-label">家长区</span>
+        <span class="nav-dot" id="parent-nav-dot" hidden></span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <!-- Universal Modal -->
+  <div class="modal-backdrop" id="modal-backdrop" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-title">弹窗标题</h3>
+        <button class="icon-btn round sm" id="modal-close-btn" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer" id="modal-footer"></div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
