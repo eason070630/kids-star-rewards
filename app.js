@@ -7,7 +7,7 @@
   const $ = (s) => document.querySelector(s);
   const esc = (v='') => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let db, user, profile, isAdmin = false, records = [], rewards = [], redemptions = [], currentView = 'home';
-  let selectedGrade = null, selectedStudentCode = null;
+  let selectedGrade = null, selectedStudentCode = null, leaderboardGrade = 'all';
 
   function injectStyles() {
     const style = document.createElement('style');
@@ -24,7 +24,7 @@
       .student-tile{background:#fffaf1;border:1px solid #efdfc5;border-radius:17px;padding:15px 10px;text-align:center;cursor:pointer;min-width:0}
       .student-tile:hover{border-color:#eab94e;background:#fff5df}.student-avatar{width:62px;height:62px;border-radius:50%;object-fit:cover;background:#ffedc8;display:grid;place-items:center;margin:0 auto 8px;font-size:30px}
       .student-tile strong{display:block;overflow-wrap:anywhere}.student-tile small{color:#947e60}
-      @media(max-width:600px){.school-head{align-items:flex-start}.school-brand{font-size:21px}.school-card{padding:16px}.grade-shelf{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.grade-book{min-height:160px}.grade-book .book-emoji{font-size:42px}}
+      .leaderboard-filters{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.leaderboard-filters button{border:1px solid #ead9b9;border-radius:999px;padding:9px 13px;background:#fff8e9;color:#72552f;font-weight:800;cursor:pointer}.leaderboard-filters button.active{background:#ffc85b;border-color:#ffc85b;color:#69430b}.leaderboard-list{display:grid;gap:10px}.leaderboard-item{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #f0e4d0;border-radius:16px;background:#fffdf8}.leaderboard-item.me{border:2px solid #e9b63e;background:#fff7dc}.leaderboard-rank{width:38px;flex:0 0 38px;text-align:center;font-size:20px;font-weight:900;color:#9a6412}.leaderboard-avatar{width:48px;height:48px;border-radius:50%;object-fit:cover;background:#ffedc8;display:grid;place-items:center;font-size:25px;flex:0 0 48px}.leaderboard-info{min-width:0;flex:1}.leaderboard-info strong{display:block;overflow-wrap:anywhere}.leaderboard-info small{color:#947e60}.leaderboard-score{text-align:right;font-weight:900;color:#98610b;white-space:nowrap}.leaderboard-score small{display:block;font-weight:600;color:#947e60}@media(max-width:600px){.school-head{align-items:flex-start}.school-brand{font-size:21px}.school-card{padding:16px}.grade-shelf{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.grade-book{min-height:160px}.grade-book .book-emoji{font-size:42px}.leaderboard-item{gap:8px;padding:9px}.leaderboard-avatar{width:42px;height:42px;flex-basis:42px}.leaderboard-rank{width:30px;flex-basis:30px;font-size:18px}.leaderboard-score{font-size:14px}}
     `;
     document.head.appendChild(style);
   }
@@ -113,7 +113,7 @@
   async function loadRecords(){const r=await db.from('behavior_records').select('*').eq('student_id',user.id).order('created_at',{ascending:false});records=r.data||[];}
   async function loadRewards(){const r=await db.from('reward_items').select('*').eq('is_active',true).order('created_at');rewards=r.data||[];}
   async function loadRedemptions(){const r=await db.from('redemptions').select('*,reward_items(name,emoji)').eq('student_id',user.id).order('created_at',{ascending:false});redemptions=r.data||[];}
-  function shell(title,body){$('#logout').classList.remove('school-hidden');$('#school-main').innerHTML=`<div class="school-nav"><button data-view="home" class="${currentView==='home'?'active':''}">🏠 我的主页</button><button data-view="record" class="${currentView==='record'?'active':''}">🌈 记一笔</button><button data-view="rewards" class="${currentView==='rewards'?'active':''}">🎁 奖励屋</button><button data-view="history" class="${currentView==='history'?'active':''}">📜 我的记录</button></div>${body}`;$('#school-main').querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{currentView=b.dataset.view;renderStudent();});}
+  function shell(title,body){$('#logout').classList.remove('school-hidden');$('#school-main').innerHTML=`<div class="school-nav"><button data-view="home" class="${currentView==='home'?'active':''}">🏠 我的主页</button><button data-view="record" class="${currentView==='record'?'active':''}">🌈 记一笔</button><button data-view="rewards" class="${currentView==='rewards'?'active':''}">🎁 奖励屋</button><button data-view="history" class="${currentView==='history'?'active':''}">📜 我的记录</button><button data-view="leaderboard" class="${currentView==='leaderboard'?'active':''}">🏆 排行榜</button></div>${body}`;$('#school-main').querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{currentView=b.dataset.view;renderStudent();});}
   function renderStudent(){
     const avatar=profile.avatar_url?`<img src="${esc(profile.avatar_url)}" alt="头像" style="width:64px;height:64px;border-radius:50%;object-fit:cover">`:'🌟';
     let body='';
@@ -121,10 +121,25 @@
     if(currentView==='record') body=`<section class="school-card"><h2>🌈 我做了一件超棒的事！</h2><p class="school-muted">写下你的优秀表现，提交后由老师审核。审核通过才会获得星星。</p><form id="record-form"><label class="school-label">优秀表现</label><input class="school-input" name="title" required maxlength="120" placeholder="例如：主动帮助同学整理课室"><label class="school-label">分类</label><select class="school-input" name="category"><option value="study">📚 学习阅读</option><option value="habit">🪥 生活习惯</option><option value="chores">🧹 劳动帮忙</option><option value="sport">⚽ 运动健康</option><option value="kindness">💖 品格礼貌</option></select><label class="school-label">补充说明（选填）</label><textarea class="school-input" name="note" rows="3" maxlength="500"></textarea><button class="school-btn">提交给老师审核</button></form><p id="record-message" class="school-ok"></p></section>`;
     if(currentView==='rewards') body=`<section class="school-card"><h2>🎁 用努力换心仪小奖励</h2><p>目前有 ⭐ ${profile.star_balance} 颗可用星星</p><div class="school-grid">${rewards.map(r=>`<article class="school-card"><div style="font-size:34px">${esc(r.emoji||'🎁')}</div><h3>${esc(r.name)}</h3><p>${esc(r.description||'')}</p><b>⭐ ${r.points_cost}</b><p>库存：${r.stock}</p><button class="school-btn" data-redeem="${r.id}" ${r.stock<1||profile.star_balance<r.points_cost?'disabled':''}>申请兑换</button></article>`).join('')||'<p>暂时没有上架的奖励。</p>'}</div><h3>我的兑换申请</h3>${redemptions.map(r=>`<div class="school-row"><span>${esc(r.reward_items?.emoji||'🎁')} ${esc(r.reward_items?.name||'奖励')} × ${r.quantity}</span><b>${statusText(r.status)}</b></div>`).join('')||'<p class="school-muted">还没有兑换申请。</p>'}</section>`;
     if(currentView==='history') body=`<section class="school-card"><h2>📜 我的成长足迹</h2>${records.map(recordRow).join('')||'<p>还没有记录。</p>'}</section>`;
+    if(currentView==='leaderboard') body=`<section class="school-card school-hero"><h2>🏆 星星排行榜</h2><p>看看大家努力收集了多少星星！排名按当前可用星星由高到低排列。</p></section><section class="school-card"><div class="leaderboard-filters"><button data-rank-grade="all" class="${leaderboardGrade==='all'?'active':''}">全校</button>${[1,2,3,4,5,6].map(n=>`<button data-rank-grade="${n}" class="${String(leaderboardGrade)===String(n)?'active':''}">${n}年级</button>`).join('')}</div><div id="leaderboard-content"><p class="school-muted">正在读取排行榜...</p></div><p class="school-muted" style="font-size:12px;margin-top:14px">提示：排行榜只显示姓名、年级、头像和可用星星，不显示学生编号。</p></section>`;
     shell('学生主页',body);
+    if(currentView==='leaderboard') loadLeaderboard(leaderboardGrade);
     $('#profile-form')?.addEventListener('submit',saveProfile);
     $('#record-form')?.addEventListener('submit',submitRecord);
     $('#school-main').querySelectorAll('[data-redeem]').forEach(b=>b.onclick=()=>redeem(b.dataset.redeem));
+    $('#school-main').querySelectorAll('[data-rank-grade]').forEach(b=>b.onclick=()=>{leaderboardGrade=b.dataset.rankGrade;renderStudent();});
+  }
+  async function loadLeaderboard(grade='all'){
+    const target=$('#leaderboard-content');if(!target)return;
+    target.innerHTML='<p class="school-muted">正在读取排行榜...</p>';
+    let query=db.from('student_profiles').select('id,display_name,grade,avatar_url,star_balance,total_earned').order('star_balance',{ascending:false}).order('total_earned',{ascending:false}).order('display_name',{ascending:true});
+    if(grade!=='all')query=query.eq('grade',Number(grade));
+    const {data,error}=await query;
+    if(!$('#leaderboard-content'))return;
+    if(error){$('#leaderboard-content').innerHTML=`<p class="school-error">读取排行榜失败：${esc(error.message)}</p><button class="school-btn alt" id="retry-leaderboard">重新加载</button>`;$('#retry-leaderboard').onclick=()=>loadLeaderboard(grade);return;}
+    if(!data||!data.length){$('#leaderboard-content').innerHTML='<p class="school-muted">目前还没有排行榜资料。</p>';return;}
+    const medals=['🥇','🥈','🥉'];
+    $('#leaderboard-content').innerHTML=`<div class="leaderboard-list">${data.map((s,i)=>`<div class="leaderboard-item ${s.id===user.id?'me':''}"><div class="leaderboard-rank">${medals[i]||('#'+(i+1))}</div>${s.avatar_url?`<img class="leaderboard-avatar" src="${esc(s.avatar_url)}" alt="">`:'<span class="leaderboard-avatar">🌟</span>'}<div class="leaderboard-info"><strong>${esc(s.display_name)} ${s.id===user.id?'<small>（我）</small>':''}</strong><small>${Number(s.grade)}年级</small></div><div class="leaderboard-score">⭐ ${Number(s.star_balance)||0}<small>可用星星</small></div></div>`).join('')}</div>`;
   }
   function recordRow(r){return `<div class="school-row"><div><b>${esc(r.emoji||'⭐')} ${esc(r.title)}</b><div class="school-muted">${new Date(r.created_at).toLocaleString('zh-MY')} · ${esc(r.category||'')}</div></div><b>${statusText(r.status)}${r.status==='approved'?' · ⭐ '+(r.stars||0):''}</b></div>`;}
   function statusText(s){return ({pending:'⏳ 待审核',approved:'✅ 已通过',rejected:'❌ 未通过'})[s]||s;}
