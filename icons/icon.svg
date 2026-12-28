@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFE48A"/>
+      <stop offset="100%" stop-color="#FF9F43"/>
+    </linearGradient>
+    <linearGradient id="star" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFDF2"/>
+      <stop offset="100%" stop-color="#FFE57F"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="12" flood-color="#C96A00" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <circle cx="96" cy="108" r="18" fill="#FFFFFF" fill-opacity="0.45"/>
+  <circle cx="420" cy="126" r="12" fill="#FFFFFF" fill-opacity="0.4"/>
+  <circle cx="412" cy="404" r="22" fill="#FFFFFF" fill-opacity="0.32"/>
+  <circle cx="108" cy="396" r="11" fill="#FFFFFF" fill-opacity="0.35"/>
+  <path filter="url(#shadow)" fill="url(#star)" stroke="#D97B00" stroke-width="14" stroke-linejoin="round"
+    d="M256 76 L306.5 182.8 L424 198.2 L338 280.2 L359.8 396.8 L256 340.5 L152.2 396.8 L174 280.2 L88 198.2 L205.5 182.8 Z"/>
+  <!-- cute smiling face -->
+  <circle cx="212" cy="248" r="14" fill="#5A3921"/>
+  <circle cx="300" cy="248" r="14" fill="#5A3921"/>
+  <circle cx="207" cy="243" r="4.5" fill="#FFFFFF"/>
+  <circle cx="295" cy="243" r="4.5" fill="#FFFFFF"/>
+  <ellipse cx="182" cy="272" rx="16" ry="10" fill="#FF8DA1" fill-opacity="0.65"/>
+  <ellipse cx="330" cy="272" rx="16" ry="10" fill="#FF8DA1" fill-opacity="0.65"/>
+  <path d="M226 278 Q256 306 286 278" fill="none" stroke="#5A3921" stroke-width="11" stroke-linecap="round"/>
+</svg>
