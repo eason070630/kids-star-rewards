@@ -177,11 +177,12 @@
   function renderAdmin(){
     const pending=records.filter(r=>r.status==='pending');
     $('#logout').classList.remove('school-hidden');
-    $('#school-main').innerHTML=`<section class="school-card school-hero"><h1>👑 管理员中心</h1><p>审核学生优秀表现、管理学生账号与奖励。</p></section><div class="school-nav"><button data-admin="records" class="active">优秀表现审核</button><button data-admin="redemptions">兑换审核</button><button data-admin="students">新增学生</button><button data-admin="rewards">奖励管理</button></div><div id="admin-content"></div>`;
-    const renderPart=(part)=>{document.querySelectorAll('[data-admin]').forEach(x=>x.classList.toggle('active',x.dataset.admin===part));const el=$('#admin-content');
+    $('#school-main').innerHTML=`<section class="school-card school-hero"><h1>👑 管理员中心</h1><p>审核学生优秀表现、管理学生账号与奖励。</p></section><div class="school-nav"><button data-admin="records" class="active">优秀表现审核</button><button data-admin="redemptions">兑换审核</button><button data-admin="students">新增学生</button><button data-admin="rewards">奖励管理</button><button data-admin="teachers">老师管理</button></div><div id="admin-content"></div>`;
+    const renderPart=async(part)=>{document.querySelectorAll('[data-admin]').forEach(x=>x.classList.toggle('active',x.dataset.admin===part));const el=$('#admin-content');
       if(part==='records')el.innerHTML=`<section class="school-card"><h2>待审核优秀表现（${pending.length}）</h2>${pending.map(r=>`<div class="school-row"><div><b>${esc(r.title)}</b><div class="school-muted">${esc(r.student_profiles?.display_name)} · ${r.student_profiles?.grade}年级 · ${esc(r.student_profiles?.student_code)}</div><div>${esc(r.note||'')}</div></div><div><input class="school-input" style="width:80px" type="number" min="1" max="100" value="2" id="stars-${r.id}"><button class="school-btn" data-approve="${r.id}">通过</button> <button class="school-btn danger" data-reject="${r.id}">拒绝</button></div></div>`).join('')||'<p>目前没有待审核项目。</p>'}</section>`;
       if(part==='redemptions')el.innerHTML=`<section class="school-card"><h2>兑换申请审核</h2>${redemptions.filter(r=>r.status==='pending').map(r=>`<div class="school-row"><div><b>${esc(r.reward_items?.name||'奖励')} × ${r.quantity}</b><div class="school-muted">${esc(r.student_profiles?.display_name)} · 扣除 ${r.total_cost} 星</div></div><div><button class="school-btn" data-redemption="${r.id}" data-ok="true">通过</button> <button class="school-btn danger" data-redemption="${r.id}" data-ok="false">拒绝</button></div></div>`).join('')||'<p>目前没有待审核兑换。</p>'}</section>`;
       if(part==='students')el.innerHTML=`<section class="school-card"><h2>新增学生账号</h2><form id="new-student"><label class="school-label">学生编号</label><input class="school-input" name="student_code" required placeholder="例如 S001"><label class="school-label">学生姓名</label><input class="school-input" name="display_name" required maxlength="80"><label class="school-label">年级</label><select class="school-input" name="grade">${[1,2,3,4,5,6].map(n=>`<option value="${n}">${n} 年级</option>`).join('')}</select><label class="school-label">初始密码（6位数字）</label><input class="school-input" name="password" type="password" minlength="6" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" required><button class="school-btn">建立学生账号</button></form><p id="student-result"></p><p class="school-muted">学生登录时使用学生编号和此初始密码。</p></section>`;
+      if(part==='teachers'){await renderTeacherManagement(el);return;}
       if(part==='rewards')el.innerHTML=`<section class="school-card"><h2>新增奖励</h2><form id="new-reward"><label class="school-label">奖励名称</label><input class="school-input" name="name" required><label class="school-label">说明</label><input class="school-input" name="description"><label class="school-label">图标 Emoji</label><input class="school-input" name="emoji" value="🎁" maxlength="8"><label class="school-label">所需星星</label><input class="school-input" name="points_cost" type="number" min="1" required><label class="school-label">库存</label><input class="school-input" name="stock" type="number" min="0" value="10" required><button class="school-btn">上架奖励</button></form><h3>现有奖励</h3>${rewards.map(r=>`<div class="school-row">${esc(r.emoji)} ${esc(r.name)} · ${r.points_cost}星 · 库存${r.stock}</div>`).join('')}</section>`;
       el.querySelectorAll('[data-approve],[data-reject]').forEach(b=>b.onclick=()=>reviewRecord(b.dataset.approve||b.dataset.reject,b.hasAttribute('data-approve'),Number($('#stars-'+(b.dataset.approve||b.dataset.reject))?.value||2)));
       el.querySelectorAll('[data-redemption]').forEach(b=>b.onclick=()=>reviewRedemption(b.dataset.redemption,b.dataset.ok==='true'));
@@ -189,6 +190,62 @@
     };
     document.querySelectorAll('[data-admin]').forEach(b=>b.onclick=()=>renderPart(b.dataset.admin));renderPart('records');
   }
+
+  async function renderTeacherManagement(el){
+    el.innerHTML='<section class="school-card"><p class="school-muted">正在读取老师与科目资料...</p></section>';
+    const [teacherResult, subjectResult, assignmentResult] = await Promise.all([
+      db.from('teacher_profiles').select('id,teacher_code,full_name,email,is_active,created_at').order('full_name'),
+      db.from('subjects').select('id,name,description,is_active').order('name'),
+      db.from('teacher_subjects').select('teacher_id,subject_id')
+    ]);
+    if(teacherResult.error||subjectResult.error||assignmentResult.error){
+      const err=teacherResult.error||subjectResult.error||assignmentResult.error;
+      el.innerHTML=`<section class="school-card"><p class="school-error">读取老师资料失败：${esc(err.message)}</p><p class="school-muted">请确认 teacher_code 字段已新增，并检查 teacher_profiles、subjects、teacher_subjects 的 RLS 权限。</p></section>`;
+      return;
+    }
+    const teachers=teacherResult.data||[], subjects=subjectResult.data||[], assignments=assignmentResult.data||[];
+    const subjectOptions=subjects.filter(x=>x.is_active).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+    el.innerHTML=`
+      <section class="school-card"><h2>👩‍🏫 建立老师账号</h2>
+        <form id="new-teacher"><label class="school-label">老师编号</label><input class="school-input" name="teacher_code" required maxlength="30" placeholder="例如 T001">
+        <label class="school-label">老师姓名</label><input class="school-input" name="full_name" required maxlength="80">
+        <label class="school-label">初始密码（6 位数字）</label><input class="school-input" name="password" type="password" minlength="6" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" required>
+        <button class="school-btn">建立老师账号</button></form><p id="teacher-result" aria-live="polite"></p>
+        <p class="school-muted">老师登录编号为老师编号，系统会自动建立内部登录邮箱。</p>
+      </section>
+      <section class="school-card"><h2>📚 科目管理</h2><form id="new-subject"><label class="school-label">科目名称</label><input class="school-input" name="name" required maxlength="80" placeholder="例如 Mathematics"><label class="school-label">科目说明（可选）</label><input class="school-input" name="description" maxlength="200"><button class="school-btn">新增科目</button></form>
+      <div>${subjects.map(x=>`<div class="school-row"><div><b>${esc(x.name)}</b><div class="school-muted">${esc(x.description||'')}</div></div><button class="school-btn ${x.is_active?'danger':'alt'}" data-subject-toggle="${x.id}" data-active="${x.is_active}">${x.is_active?'停用':'启用'}</button></div>`).join('')||'<p class="school-muted">暂时没有科目。</p>'}</div></section>
+      <section class="school-card"><h2>🧑‍🏫 老师名单与科目分配</h2>
+        ${teachers.map(t=>{const assigned=assignments.filter(a=>a.teacher_id===t.id).map(a=>subjects.find(x=>x.id===a.subject_id)?.name).filter(Boolean);return `<div class="school-row" style="align-items:flex-start"><div style="flex:1;min-width:0"><b>${esc(t.full_name)}</b> <span class="school-muted">(${esc(t.teacher_code||'未设置编号')})</span><div class="school-muted">${esc(t.email||'')} · ${t.is_active?'使用中':'已停用'}</div><div style="margin-top:6px">负责科目：${assigned.length?assigned.map(esc).join('、'):'尚未分配'}</div></div><div style="min-width:210px"><form data-assign-teacher="${t.id}"><select class="school-input" name="subject_id" required>${subjectOptions||'<option value="">请先建立科目</option>'}</select><button class="school-btn" ${subjectOptions?'':'disabled'}>分配科目</button></form><button class="school-btn ${t.is_active?'danger':'alt'}" data-teacher-toggle="${t.id}" data-active="${t.is_active}">${t.is_active?'停用账号':'重新启用'}</button></div></div>`;}).join('')||'<p class="school-muted">暂时没有老师账号。</p>'}
+      </section>`;
+    $('#new-teacher')?.addEventListener('submit',async e=>{
+      e.preventDefault();const f=new FormData(e.currentTarget);const payload=Object.fromEntries(f.entries());
+      const out=$('#teacher-result');if(!/^\d{6}$/.test(String(payload.password||''))){out.textContent='密码必须是 6 位数字。';return;}
+      const {data,error}=await db.functions.invoke('admin-create-teacher',{body:payload});
+      if(error||!data?.success){out.textContent='创建失败：'+(data?.error||error?.message||'未知错误');return;}
+      out.textContent=`创建成功：${data.teacher.full_name}（${data.teacher.teacher_code}）`;e.currentTarget.reset();await renderTeacherManagement(el);
+    });
+    $('#new-subject')?.addEventListener('submit',async e=>{
+      e.preventDefault();const f=new FormData(e.currentTarget);const payload={name:String(f.get('name')).trim(),description:String(f.get('description')).trim()||null,is_active:true};
+      const {error}=await db.from('subjects').insert(payload);if(error){alert('新增科目失败：'+error.message);return;}await renderTeacherManagement(el);
+    });
+    el.querySelectorAll('[data-assign-teacher]').forEach(form=>form.addEventListener('submit',async e=>{
+      e.preventDefault();const teacherId=form.dataset.assignTeacher;const subjectId=new FormData(form).get('subject_id');
+      const {error}=await db.from('teacher_subjects').upsert({teacher_id:teacherId,subject_id:subjectId},{onConflict:'teacher_id,subject_id',ignoreDuplicates:true});
+      if(error){alert('分配科目失败：'+error.message);return;}await renderTeacherManagement(el);
+    }));
+    el.querySelectorAll('[data-teacher-toggle]').forEach(b=>b.onclick=async()=>{
+      const next=b.dataset.active!=='true';if(!confirm(next?'确定重新启用这位老师？':'确定停用这位老师？'))return;
+      const {error}=await db.from('teacher_profiles').update({is_active:next}).eq('id',b.dataset.teacherToggle);
+      if(error){alert('更新老师状态失败：'+error.message);return;}await renderTeacherManagement(el);
+    });
+    el.querySelectorAll('[data-subject-toggle]').forEach(b=>b.onclick=async()=>{
+      const next=b.dataset.active!=='true';if(!confirm(next?'确定启用这个科目？':'确定停用这个科目？'))return;
+      const {error}=await db.from('subjects').update({is_active:next}).eq('id',b.dataset.subjectToggle);
+      if(error){alert('更新科目状态失败：'+error.message);return;}await renderTeacherManagement(el);
+    });
+  }
+
   async function reviewRecord(id,approved,stars){if(approved&&(!Number.isInteger(stars)||stars<1||stars>100)){alert('星星必须是1至100');return;}const {error}=await db.rpc('review_behavior',{p_record_id:id,p_approved:approved,p_awarded_stars:approved?stars:null});if(error){alert('审核失败：'+error.message);return;}await loadAdmin();}
   async function reviewRedemption(id,approved){const {error}=await db.rpc('review_redemption',{p_redemption_id:id,p_approved:approved});if(error){alert('操作失败：'+error.message);return;}await loadAdmin();}
   async function createStudent(e){e.preventDefault();const f=new FormData(e.currentTarget);const payload=Object.fromEntries(f.entries());if(!/^\d{6}$/.test(String(payload.password||''))){$('#student-result').textContent='初始密码必须是 6 位数字。';return;}payload.grade=Number(payload.grade);const {data,error}=await db.functions.invoke('admin-create-student',{body:payload});const out=$('#student-result');if(error){out.textContent='创建失败：'+error.message;return;}out.textContent=`创建成功：${data.student.display_name}（${data.student.student_code}）`;e.currentTarget.reset();}
