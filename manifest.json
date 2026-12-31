@@ -1,13 +1,13 @@
 {
-  "name": "闪闪星星屋 - 宝贝成长与奖励乐园",
-  "short_name": "闪闪星星屋",
-  "description": "让宝贝自己记录优异表现、积攒星星并兑换心仪奖励的可爱网页小应用。",
+  "name": "拾光小屋 · GrowHub",
+  "short_name": "拾光小屋",
+  "description": "拾光小屋 · GrowHub：学生表现记录、挑战任务与礼物兑换成长平台。",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#FFF8EE",
-  "theme_color": "#FFB020",
+  "background_color": "#FBF6EE",
+  "theme_color": "#F5A623",
   "lang": "zh-CN",
   "icons": [
     {
