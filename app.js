@@ -221,8 +221,8 @@
     $('#new-teacher')?.addEventListener('submit',async e=>{
       e.preventDefault();const f=new FormData(e.currentTarget);const payload=Object.fromEntries(f.entries());
       const out=$('#teacher-result');if(!/^\d{6}$/.test(String(payload.password||''))){out.textContent='密码必须是 6 位数字。';return;}
-      const {data,error}=await db.functions.invoke('admin-create-teacher',{body:payload});
-      if(error||!data?.success){out.textContent='创建失败：'+(data?.error||error?.message||'未知错误');return;}
+        const { data, error } = await db.functions.invoke('bright-responder', { body: payload });
+        if (error || !data?.success) { out.textContent = '创建失败：' + (data?.error || error?.message || '未知错误'); return; }
       out.textContent=`创建成功：${data.teacher.full_name}（${data.teacher.teacher_code}）`;e.currentTarget.reset();await renderTeacherManagement(el);
     });
     $('#new-subject')?.addEventListener('submit',async e=>{
