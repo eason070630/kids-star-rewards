@@ -1729,14 +1729,48 @@ console.log('管理员账号：', state.teachers.filter(t =>
       footerButtons: [
         { label: '取消', className: 'btn ghost', onClick: (c) => c() },
         {
-          label: '保存', className: 'btn primary', onClick: (c) => {
+          label: '保存', className: 'btn primary', onClick: async (c) => {
             const name = document.getElementById('tc-name').value.trim();
             const pin = document.getElementById('tc-pin').value.trim() || '1234';
             const role = document.getElementById('tc-role').value;
             const subjectId = document.getElementById('tc-sub').value;
             if (!name) return showToast('请输入姓名', 'warn');
-            if (tc) Object.assign(tc, { name, pin, role, subjectId, avatar: av });
-            else state.teachers.push({ id: uid('tc'), name, pin, role, subjectId, avatar: av });
+
+            if (tc) {
+              // Existing teacher: save profile, subjects and role to Supabase first.
+              try {
+                if (!window.GrowHubCloud?.updateTeacher) {
+                  throw new Error('云端老师更新功能尚未加载，请刷新页面后重试');
+                }
+                await window.GrowHubCloud.updateTeacher(tc.id, {
+                  name,
+                  avatar: av,
+                  role,
+                  subjectIds: subjectId ? [subjectId] : []
+                });
+
+                // PIN is a separate Supabase Auth operation.
+                if (pin !== (tc.pin || '1234')) {
+                  if (!window.GrowHubCloud?.resetUserPin) {
+                    throw new Error('老师资料和角色已保存，但云端 PIN 修改功能尚未加载');
+                  }
+                  await window.GrowHubCloud.resetUserPin(tc.id, pin);
+                }
+
+                Object.assign(tc, { name, pin, role, subjectId, subjectIds: subjectId ? [subjectId] : [], avatar: av });
+                saveState();
+                c();
+                state = await window.GrowHubCloud.loadOrganizationState();
+                renderAdminView();
+                showToast('老师资料、角色及科目已保存到云端', 'success');
+              } catch (err) {
+                showToast(err?.message || '保存老师资料失败', 'error');
+              }
+              return;
+            }
+
+            // New teacher creation remains on the existing local flow.
+            state.teachers.push({ id: uid('tc'), name, pin, role, subjectId, avatar: av });
             saveState(); c(); renderAdminView();
           }
         }
