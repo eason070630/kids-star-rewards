@@ -241,6 +241,24 @@
     });
     if (error) throw error;
   }
+
+  async function updateStudent(id, data) {
+    if (!sessionUser || !membership || membership.role !== 'super_admin') throw new Error('只有机构管理员可以修改学生资料');
+    const update = {
+      display_name: required(String(data.name || '').trim(), '学生姓名'),
+      student_code: required(String(data.code || '').trim(), '学生 ID'),
+      book_id: data.bookId || null,
+      avatar_url: data.avatar || null,
+      updated_at: new Date().toISOString()
+    };
+    const { data: saved, error } = await client.from('student_profiles')
+      .update(update).eq('id', id).eq('organization_id', membership.organization_id)
+      .select('id, display_name, student_code, book_id, avatar_url').single();
+    if (error) throw new Error(`保存学生资料失败：${error.message}`);
+    if (!saved) throw new Error('没有找到该学生，资料未保存');
+    return saved;
+  }
+
   async function uploadImage(file, folder = 'uploads') {
     if (!(file instanceof File)) throw new Error('请选择图片');
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('只支持 JPG、PNG、WebP 图片');
@@ -254,7 +272,7 @@
   }
 
   window.GrowHubCloud = Object.freeze({ init, signIn, initializeAdminPin, resetUserPin, signOut, refreshMembership,
-    loadOrganizationState, submitBehaviorOption, submitCustomBehavior, reviewBehavior, reviewCustomBehavior, requestRedemption,
+    loadOrganizationState, updateStudent, submitBehaviorOption, submitCustomBehavior, reviewBehavior, reviewCustomBehavior, requestRedemption,
     reviewRedemption, submitChallenge, reviewChallenge, uploadImage,
     get client(){ return client; }, get user(){ return sessionUser; }, get membership(){ return membership; } });
 })();

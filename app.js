@@ -2003,7 +2003,7 @@
         <div class="manage-emoji">${escapeHtml(s.avatar)}</div>
         <div class="manage-info">
           <div class="manage-title">${escapeHtml(s.name)} <span class="mini-id-code">${escapeHtml(s.code)}</span></div>
-          <div class="manage-meta">${escapeHtml(getBook(s.bookId)?.name || '')} · ⭐ ${s.stars} · 密码：${escapeHtml(s.pin)}</div>
+          <div class="manage-meta">${escapeHtml(getBook(s.bookId)?.name || '')} · ⭐ ${s.stars}</div>
         </div>
         <div class="manage-btns">
           <button class="btn mint xs" data-adj-st="${escapeHtml(s.id)}">奖惩</button>
@@ -2064,21 +2064,34 @@
         </div>
         <div class="form-row-2">
           <div class="form-group"><label class="form-label">所属书本</label><select id="st-book" class="select">${state.books.map((b) => `<option value="${escapeHtml(b.id)}" ${st?.bookId === b.id ? 'selected' : ''}>${escapeHtml(b.name)}</option>`).join('')}</select></div>
-          <div class="form-group"><label class="form-label">登录密码</label><input id="st-pin" class="input" value="${escapeHtml(st?.pin || '1111')}" /></div>
+          <div class="form-group"><label class="form-label">登录 PIN（留空则不修改）</label><input id="st-pin" class="input" type="password" inputmode="numeric" maxlength="4" placeholder="仅修改时输入新的 4 位 PIN" value="" /></div>
         </div>
         <div class="form-group"><label class="form-label">头像</label><div class="emoji-picker">${STUDENT_AVATARS.map((e) => `<button type="button" class="emoji-opt ${e === av ? 'selected' : ''}" data-e="${e}">${e}</button>`).join('')}</div></div>
       `,
       footerButtons: [
         { label: '取消', className: 'btn ghost', onClick: (c) => c() },
         {
-          label: '保存学生', className: 'btn primary', onClick: (c) => {
+          label: '保存学生', className: 'btn primary', onClick: async (c) => {
             const name = document.getElementById('st-name').value.trim();
             const code = document.getElementById('st-code').value.trim() || nextCode;
+            const pin = document.getElementById('st-pin').value.trim();
             if (!name) return showToast('请输入学生姓名', 'warn');
-            const data = { name, code, bookId: document.getElementById('st-book').value, pin: document.getElementById('st-pin').value.trim() || '1111', avatar: av };
-            if (st) Object.assign(st, data);
-            else state.students.push({ id: uid('st'), ...data, stars: 0, records: [] });
-            saveState(); c(); renderAdminBooks(); showToast('学生资料已保存 🪪', 'success');
+            if (pin && !/^\d{4}$/.test(pin)) return showToast('PIN 必须是 4 位数字', 'warn');
+            const data = { name, code, bookId: document.getElementById('st-book').value || null, avatar: av };
+            if (st) {
+              try {
+                if (!window.GrowHubCloud?.updateStudent) throw new Error('云端学生更新功能尚未加载');
+                await window.GrowHubCloud.updateStudent(st.id, data);
+                if (pin) await window.GrowHubCloud.resetUserPin(st.id, pin);
+                Object.assign(st, data);
+                saveState(); c(); renderAdminBooks(); showToast('学生资料已保存到云端 🪪', 'success');
+              } catch (error) {
+                console.error('update student failed', error);
+                showToast(error.message || '保存学生资料失败', 'warn');
+              }
+            } else {
+              showToast('新增学生尚未接入云端，请使用现有云端学生账号管理流程', 'warn');
+            }
           }
         }
       ]
