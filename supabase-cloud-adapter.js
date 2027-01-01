@@ -33,24 +33,62 @@
     return { user: sessionUser, membership };
   }
 
-  async function signIn(identifier, password, role) {
-    required(identifier, '登录账号'); required(password, '密码');
-    const email = role === 'student'
-      ? `${String(identifier).trim().toLowerCase()}${STUDENT_SUFFIX}`
-      : String(identifier).trim().toLowerCase();
-    if (role === 'student' && !/^\d{6}$/.test(String(password))) {
-      throw new Error('学生密码必须是 6 位数字');
+  async function invokePinFunction(name, body) {
+    const response = await fetch(`${URL}/functions/v1/${name}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${KEY}` },
+      body: JSON.stringify(body)
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(payload.error || payload.message || `登录失败（${response.status}）`);
+      error.code = payload.code || null;
+      throw error;
     }
-    const { data, error } = await client.auth.signInWithPassword({ email, password });
+    return payload;
+  }
+
+  async function acceptPinSession(payload) {
+    if (!payload?.token_hash) throw new Error('登录服务没有返回有效会话');
+    const { data, error } = await client.auth.verifyOtp({ token_hash: payload.token_hash, type: 'magiclink' });
     if (error) throw error;
     sessionUser = data.user;
     await refreshMembership();
+    return { user: sessionUser, membership };
+  }
+
+  async function signIn(identifier, pin, role) {
+    required(identifier, '登录账号'); required(pin, 'PIN');
+    if (!/^\d{4}$/.test(String(pin))) throw new Error('PIN 必须是 4 位数字');
+    const payload = await invokePinFunction('pin-login', {
+      identifier: String(identifier).trim(), pin: String(pin), role
+    });
+    const result = await acceptPinSession(payload);
     const expectedRole = role === 'admin' ? 'super_admin' : role;
     if (!membership || membership.role !== expectedRole) {
       await signOut();
       throw new Error('账号身份与选择的登录身份不一致');
     }
-    return { user: sessionUser, membership };
+    return result;
+  }
+
+  async function initializeAdminPin(email, currentPassword, newPin) {
+    required(email, '管理员邮箱'); required(currentPassword, '原 Supabase 密码');
+    if (!/^\d{4}$/.test(String(newPin))) throw new Error('PIN 必须是 4 位数字');
+    const payload = await invokePinFunction('admin-initialize-pin', {
+      email: String(email).trim().toLowerCase(), current_password: currentPassword, pin: String(newPin)
+    });
+    return acceptPinSession(payload);
+  }
+
+  async function resetUserPin(userId, pin) {
+    required(userId, '目标账号');
+    if (!/^\d{4}$/.test(String(pin))) throw new Error('PIN 必须是 4 位数字');
+    const { data, error } = await client.functions.invoke('admin-reset-user-pin', {
+      body: { user_id: userId, pin: String(pin) }
+    });
+    if (error) throw error;
+    return data;
   }
 
   async function refreshMembership() {
@@ -215,7 +253,7 @@
     return data.publicUrl;
   }
 
-  window.GrowHubCloud = Object.freeze({ init, signIn, signOut, refreshMembership,
+  window.GrowHubCloud = Object.freeze({ init, signIn, initializeAdminPin, resetUserPin, signOut, refreshMembership,
     loadOrganizationState, submitBehaviorOption, submitCustomBehavior, reviewBehavior, reviewCustomBehavior, requestRedemption,
     reviewRedemption, submitChallenge, reviewChallenge, uploadImage,
     get client(){ return client; }, get user(){ return sessionUser; }, get membership(){ return membership; } });

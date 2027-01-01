@@ -756,6 +756,8 @@
   const lockError = document.getElementById('lock-error');
   const lockTeacherPicker = document.getElementById('lock-teacher-picker');
   const lockTeacherSelect = document.getElementById('lock-teacher-select');
+  const lockAdminEmailWrap = document.getElementById('lock-admin-email-wrap');
+  const lockAdminEmail = document.getElementById('lock-admin-email');
   let lockContext = null; // { mode: 'student'|'admin', studentId? }
 
   function openStudentLockModal(studentId) {
@@ -765,7 +767,8 @@
     document.getElementById('lock-who-avatar').textContent = st.avatar;
     document.getElementById('lock-modal-title').textContent = `${st.name} · 学生卡解锁`;
     document.getElementById('lock-who-sub').textContent = `ID: ${st.code} · 输入密码后按 Enter 登录`;
-    document.getElementById('lock-hint').textContent = '请输入你的 6 位数字登录密码';
+    document.getElementById('lock-hint').textContent = '请输入你的 4 位数字 PIN';
+    lockAdminEmailWrap.hidden = true;
     lockTeacherPicker.hidden = true;
     resetLockModal();
   }
@@ -779,10 +782,21 @@
     document.getElementById('lock-who-avatar').textContent = '🔐';
     document.getElementById('lock-modal-title').textContent = '管理员 / 老师密码锁';
     document.getElementById('lock-who-sub').textContent = '选择账号并输入密码，按 Enter 即可进入';
-    document.getElementById('lock-hint').textContent = '请使用管理员或老师账号的登录密码';
+    document.getElementById('lock-hint').textContent = '老师使用 4 位 PIN；管理员使用邮箱和 4 位 PIN';
     lockTeacherPicker.hidden = false;
+    lockAdminEmailWrap.hidden = true;
+    lockAdminEmail.value = '';
+    updateAdminEmailVisibility();
     resetLockModal();
   }
+
+  function updateAdminEmailVisibility() {
+    const selected = getTeacher(lockTeacherSelect.value);
+    const isAdmin = selected && (selected.role === 'admin' || selected.role === 'super_admin');
+    lockAdminEmailWrap.hidden = !isAdmin;
+    if (isAdmin) lockAdminEmail.focus();
+  }
+  lockTeacherSelect.addEventListener('change', updateAdminEmailVisibility);
 
   function resetLockModal() {
     lockInput.value = '';
@@ -815,16 +829,23 @@
         selected = getStudent(lockContext.studentId);
         if (!selected) throw new Error('找不到学生资料');
         account = selected.code; role = 'student';
-        if (!/^\d{6}$/.test(entered)) throw new Error('学生密码必须是 6 位数字');
       } else {
         selected = getTeacher(lockTeacherSelect.value);
         if (!selected) throw new Error('请先选择账号');
-        account = selected.email;
         role = selected.role === 'admin' || selected.role === 'super_admin' ? 'admin' : 'teacher';
-        if (!account) throw new Error('该账号缺少登录邮箱，请联系管理员');
+        account = role === 'admin' ? lockAdminEmail.value.trim() : selected.email;
+        if (!account) throw new Error(role === 'admin' ? '请输入管理员邮箱' : '该老师账号缺少登录邮箱，请联系管理员');
       }
+      if (!/^\d{4}$/.test(entered)) throw new Error('请输入 4 位数字 PIN');
       await window.GrowHubCloud.init();
-      await window.GrowHubCloud.signIn(account, entered, role);
+      try {
+        await window.GrowHubCloud.signIn(account, entered, role);
+      } catch (loginError) {
+        if (role !== 'admin' || loginError.code !== 'ADMIN_PIN_NOT_SET') throw loginError;
+        const oldPassword = window.prompt('这是管理员首次设置 PIN。请输入原 Supabase 登录密码进行身份验证（不会保存）。');
+        if (!oldPassword) throw new Error('已取消首次 PIN 设置');
+        await window.GrowHubCloud.initializeAdminPin(account, oldPassword, entered);
+      }
       state = await window.GrowHubCloud.loadOrganizationState();
       if (role === 'admin') {
         const adminUser = window.GrowHubCloud.user;
@@ -866,6 +887,7 @@
   }
 
   lockInput.addEventListener('input', () => {
+    lockInput.value = lockInput.value.replace(/\D/g, '').slice(0, 4);
     lockError.textContent = '';
     updateLockDots();
   });
@@ -886,7 +908,7 @@
     lockError.textContent = '';
     if (k === 'clear') lockInput.value = '';
     else if (k === 'back') lockInput.value = lockInput.value.slice(0, -1);
-    else if (lockInput.value.length < 12) lockInput.value += k;
+    else if (lockInput.value.length < 4) lockInput.value += k;
     updateLockDots();
     lockInput.focus();
   });

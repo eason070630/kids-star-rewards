@@ -516,10 +516,14 @@
         </div>
       </div>
 
-      <!-- Optional Teacher Selector inside Admin Lock Modal -->
+      <!-- Teacher selector and administrator email are shown according to account type -->
       <div id="lock-teacher-picker" class="form-group" hidden style="margin-bottom:10px;text-align:left;">
         <label class="form-label" for="lock-teacher-select">选择登录账号（老师 / 管理员）</label>
         <select id="lock-teacher-select" class="select"></select>
+      </div>
+      <div id="lock-admin-email-wrap" class="form-group" hidden style="margin-bottom:10px;text-align:left;">
+        <label class="form-label" for="lock-admin-email">管理员邮箱</label>
+        <input id="lock-admin-email" class="input" type="email" autocomplete="username" placeholder="请输入管理员邮箱" />
       </div>
 
       <!-- Illustrated Animated Brass Padlock -->
@@ -531,7 +535,7 @@
             <div class="keyhole-slot"></div>
           </div>
           <div class="padlock-digits" id="padlock-dots"></div>
-          <input type="password" id="padlock-input" class="padlock-input" inputmode="numeric" placeholder="输入密码 (按Enter登录)" autocomplete="off" />
+          <input type="password" id="padlock-input" class="padlock-input" inputmode="numeric" maxlength="4" placeholder="输入 4 位 PIN (按Enter登录)" autocomplete="off" />
         </div>
       </div>
 
