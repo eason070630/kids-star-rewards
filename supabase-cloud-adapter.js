@@ -110,12 +110,13 @@
   async function loadOrganizationState() {
     if (!sessionUser || !membership) throw new Error('请先登录');
     const org = membership.organization_id;
-const [bookRows, subjectRows, teacherRows, teacherSubjectRows, studentRows, optionRows,
+const [bookRows, subjectRows, teacherRows, teacherSubjectRows, memberRows, studentRows, optionRows,
   rewardRows, challengeRows, behaviorRows, redemptionRows, submissionRows] = await Promise.all([
       rows(client.from('organization_books').select('*').eq('organization_id', org).eq('is_active', true).order('sort_order'), '读取书本失败'),
       rows(client.from('subjects').select('*').eq('organization_id', org).eq('is_active', true).order('name'), '读取科目失败'),
       rows(client.from('teacher_profiles').select('*').eq('organization_id', org).eq('is_active', true).order('full_name'), '读取老师失败'),
       rows(client.from('teacher_subjects').select('*').eq('organization_id', org), '读取老师科目关系失败'),
+      rows(client.from('organization_members').select('user_id, role').eq('organization_id', org).eq('status', 'active'), '读取机构成员角色失败'),
       rows(client.from('student_profiles').select('*').eq('organization_id', org).order('display_name'), '读取学生失败'),
       rows(client.from('behavior_options').select('*').eq('organization_id', org).eq('is_active', true).order('sort_order'), '读取表现选项失败'),
       rows(client.from('reward_items').select('*').eq('organization_id', org).eq('is_active', true).order('created_at'), '读取礼物失败'),
@@ -124,6 +125,8 @@ const [bookRows, subjectRows, teacherRows, teacherSubjectRows, studentRows, opti
       rows(client.from('redemptions').select('*').eq('organization_id', org).order('created_at', { ascending: false }), '读取兑换申请失败'),
       rows(client.from('challenge_submissions').select('*').eq('organization_id', org).order('created_at', { ascending: false }), '读取挑战提交失败')
     ]);
+
+    const memberRoleByUserId = new Map(memberRows.map(x => [x.user_id, x.role]));
 
     const recordsByStudent = new Map();
     for (const r of behaviorRows) {
@@ -144,7 +147,7 @@ const [bookRows, subjectRows, teacherRows, teacherSubjectRows, studentRows, opti
 teachers: teacherRows.map(x => ({
   id: x.id,
   name: x.full_name,
-  role: 'teacher',
+  role: memberRoleByUserId.get(x.id) === 'super_admin' ? 'admin' : 'teacher',
   avatar: x.avatar_url || '👩‍🏫',
   subjectIds: teacherSubjectRows
     .filter(ts => ts.teacher_id === x.id)
@@ -275,6 +278,14 @@ teachers: teacherRows.map(x => ({
   }
 
   const org = membership.organization_id;
+  const requestedRole = data.role || 'teacher';
+  const databaseRole = requestedRole === 'admin'
+    ? 'super_admin'
+    : requestedRole === 'teacher'
+      ? 'teacher'
+      : null;
+
+  if (!databaseRole) throw new Error('请选择有效的老师角色');
 
   const update = {
     full_name: required(String(data.name || '').trim(), '老师姓名'),
@@ -325,8 +336,27 @@ teachers: teacherRows.map(x => ({
     }
   }
 
+  // 5. 保存机构成员角色。仅允许更新已有老师/管理员成员，不触碰学生账号。
+  const { data: savedMembership, error: roleError } = await client
+    .from('organization_members')
+    .update({ role: databaseRole })
+    .eq('user_id', id)
+    .eq('organization_id', org)
+    .eq('status', 'active')
+    .in('role', ['teacher', 'super_admin'])
+    .select('user_id, role')
+    .maybeSingle();
+
+  if (roleError) {
+    throw new Error(`老师资料及科目已保存，但角色保存失败：${roleError.message}`);
+  }
+  if (!savedMembership) {
+    throw new Error('老师资料及科目已保存，但找不到对应的有效老师成员账号，角色未保存');
+  }
+
   return {
     ...saved,
+    role: savedMembership.role,
     subjectIds
   };
 }
