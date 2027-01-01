@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="拾光小屋" />
-  <meta name="description" content="拾光小屋 · GrowHub：学生记录优异表现、完成挑战任务并兑换心仪礼物的免费成长网页应用。" />
+  <meta name="description" content="拾光小屋 · GrowHub：多机构免费云端同步的成长积分、挑战任务与礼物兑换平台。" />
   <title>拾光小屋 · GrowHub</title>
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
@@ -24,7 +24,7 @@
       <div class="book-3d" id="book-3d">
         <div class="book-pages-base">
           <div class="book-inner-sparkle">✨ 正在翻开...</div>
-          <div class="book-inner-title" id="book-anim-inner-title">向日葵班</div>
+          <div class="book-inner-title" id="book-anim-inner-title">成长书本</div>
         </div>
         <div class="book-cover-front" id="book-anim-cover">
           <div class="book-cover-spine"></div>
@@ -49,6 +49,7 @@
         </div>
       </div>
       <div class="header-actions" id="header-actions">
+        <button class="btn ghost xs" id="header-switch-org-btn" hidden>🏫 切换机构</button>
         <!-- Shown after student/admin login: Magnifier Search + Logout -->
         <button class="header-icon-btn" id="header-search-btn" hidden title="搜索学生" aria-label="搜索学生">
           <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -67,14 +68,90 @@
     </header>
 
     <main class="main-content" id="main-content">
+      <!-- ==================== VIEW 0: INSTITUTION PORTAL & ADMIN REGISTER ==================== -->
+      <section id="view-org-gate" class="page-view active" aria-label="机构入驻与选择">
+        <div class="hero-welcome">
+          <div class="hero-welcome-badge">🏫 多补习机构云端版 · 数据实时同步 Supabase</div>
+          <h1 class="hero-welcome-title">欢迎来到 拾光小屋 · GrowHub</h1>
+          <p class="hero-welcome-desc">任何补习机构都可以立即注册自己的专属空间，所有书本、科目、老师、学生与礼物资料全部由你自主创建并安全同步到云端。</p>
+        </div>
+
+        <!-- Register New Organization / Super Admin -->
+        <div class="card">
+          <div class="card-header-row">
+            <h2 class="card-title">✨ 补习机构入驻 · 管理员注册</h2>
+            <div class="mini-filter-group" id="org-auth-switch">
+              <button class="filter-pill active" data-orgauth="register">新机构注册</button>
+              <button class="filter-pill" data-orgauth="login">已有管理员登录</button>
+            </div>
+          </div>
+
+          <!-- Register Form -->
+          <div id="org-register-form">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="reg-org-name">补习机构名称 *</label>
+                <input id="reg-org-name" class="input" placeholder="例如：星光补习中心" maxlength="40" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="reg-admin-name">超级管理员姓名 *</label>
+                <input id="reg-admin-name" class="input" placeholder="例如：陈校长" maxlength="20" />
+              </div>
+            </div>
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="reg-admin-email">管理员邮箱 *</label>
+                <input id="reg-admin-email" type="email" class="input" placeholder="用于登录管理后台" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="reg-admin-pass">登录密码（至少6位）*</label>
+                <input id="reg-admin-pass" type="password" class="input" placeholder="也是密码锁登录密码" />
+              </div>
+            </div>
+            <button class="btn primary block" id="reg-org-submit-btn">🚀 立即注册机构并进入后台</button>
+          </div>
+
+          <!-- Existing Admin Login Form -->
+          <div id="org-login-form" hidden>
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="login-admin-email">管理员 / 老师邮箱</label>
+                <input id="login-admin-email" type="email" class="input" placeholder="输入注册邮箱" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="login-admin-pass">登录密码</label>
+                <input id="login-admin-pass" type="password" class="input" placeholder="输入密码（可按 Enter 登录）" />
+              </div>
+            </div>
+            <button class="btn indigo block" id="login-admin-submit-btn">🔓 登录并进入我的机构后台</button>
+          </div>
+        </div>
+
+        <!-- Existing Organizations List -->
+        <div class="card">
+          <div class="card-header-row">
+            <h2 class="card-title">🏫 进入已注册的补习机构</h2>
+            <span class="section-hint">点击机构卡片进入学生/老师登录页</span>
+          </div>
+          <div class="org-slug-row">
+            <input id="org-slug-input" class="input" placeholder="或直接输入机构专属代号（slug）..." />
+            <button class="btn ghost sm" id="org-slug-go-btn">进入</button>
+          </div>
+          <div id="public-orgs-list" class="org-grid"></div>
+        </div>
+      </section>
+
       <!-- ==================== VIEW 1: LANDING (Books -> Admin Login -> Leaderboard) ==================== -->
-      <section id="view-landing" class="page-view active" aria-label="首页">
+      <section id="view-landing" class="page-view" aria-label="机构主页">
         <!-- 1. Student Login & Bookshelf -->
         <div class="landing-section">
-          <div class="hero-welcome">
-            <div class="hero-welcome-badge">🌟 欢迎来到拾光小屋</div>
-            <h1 class="hero-welcome-title">翻开属于你的成长手册</h1>
-            <p class="hero-welcome-desc">点击下面的书本进入班级，找到你的学生卡就能记录好表现、挑战任务和兑换礼物啦！</p>
+          <div class="hero-welcome compact">
+            <div class="org-banner-top">
+              <span class="hero-welcome-badge" id="landing-org-badge">🏫 机构主页</span>
+              <button class="btn ghost xs" id="copy-org-link-btn">🔗 复制机构专属链接</button>
+            </div>
+            <h1 class="hero-welcome-title" id="landing-org-title">拾光小屋</h1>
+            <p class="hero-welcome-desc">点击书本进入班级，找到你的学生卡就能记录表现（老师审核后加星）、参加挑战和兑换礼物！</p>
           </div>
 
           <div class="section-header">
@@ -96,7 +173,7 @@
               </div>
               <div>
                 <h2 class="admin-entry-title">管理员 / 老师登录</h2>
-                <p class="admin-entry-desc">管理科目、表现选项、礼物审核、发布挑战与书本名称</p>
+                <p class="admin-entry-desc">审核学生加星申请、管理个人账号与科目、发布礼物和挑战</p>
               </div>
             </div>
             <button class="btn indigo" id="open-admin-login-btn">🔐 打开密码锁登录</button>
@@ -130,7 +207,6 @@
           </div>
         </div>
 
-        <!-- Search bar inside book -->
         <div class="search-box-card compact">
           <div class="search-input-wrap">
             <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="search-lead-icon">
@@ -170,7 +246,6 @@
 
       <!-- ==================== VIEW 4: STUDENT PORTAL ==================== -->
       <section id="view-student" class="page-view" aria-label="学生中心">
-        <!-- Student ID Card (Always shown on Student Home/Record tab, compact elsewhere) -->
         <div class="id-card" id="student-id-card">
           <div class="id-card-stripe" id="id-card-stripe"></div>
           <div class="id-card-inner">
@@ -203,22 +278,22 @@
                 <div class="progress-fill gold" id="sc-progress-bar" style="width:0%"></div>
               </div>
               <div class="id-card-bottom-meta">
-                <span id="sc-today">今日获得 +0 ⭐</span>
+                <span id="sc-today">已通过 +0 ⭐</span>
                 <span id="sc-level-next">加油升级中</span>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Student Sub-Tab 1: 记一笔 (Two-step: Choose Subject/Teacher FIRST -> then Options) -->
+        <!-- Student Sub-Tab 1: 记一笔 (Choose Subject/Teacher FIRST -> Options -> Teacher Approval!) -->
         <div id="st-tab-record" class="st-panel active">
           <div class="card">
             <div class="step-indicator">
-              <span class="step-badge active" id="step-1-badge">1</span>
+              <span class="step-badge active">1</span>
               <span id="step-1-title" class="step-title">先选择科目</span>
               <button class="btn ghost xs" id="reset-record-step-btn" hidden style="margin-left:auto;">重新选择</button>
             </div>
-            <p class="muted-text" id="step-1-hint" style="margin-bottom:12px;">选好之后，才会显示对应的加分选项哦～</p>
+            <p class="muted-text" id="step-1-hint" style="margin-bottom:12px;">选好后显示表现选项；提交后需经老师审核才会加上星星 ✨</p>
             <div class="selector-grid" id="record-group-selector"></div>
           </div>
 
@@ -234,7 +309,7 @@
                 <span class="banner-icon">🌈</span>
                 <div class="banner-text">
                   <div class="banner-title">自己写一件超棒的事</div>
-                  <div class="banner-sub" id="custom-deed-sub">发给对应的老师确认后加星星</div>
+                  <div class="banner-sub">提交给老师审核通过后加星星 ✨</div>
                 </div>
                 <span class="banner-arrow">去填写 ›</span>
               </button>
@@ -256,16 +331,16 @@
         <div id="st-tab-challenges" class="st-panel" hidden>
           <div class="section-header" style="margin-top:4px;">
             <h2 class="section-title">🏆 老师发布的挑战任务</h2>
-            <span class="section-hint">完成并提交证据赚大奖</span>
+            <span class="section-hint">完成并提交证据，老师审核后加星</span>
           </div>
           <div class="challenge-list" id="student-challenge-list"></div>
         </div>
 
-        <!-- Student Sub-Tab 4: 兑换申请历史记录（单开一页！） -->
+        <!-- Student Sub-Tab 4: 兑换与申请历史记录（单开一页） -->
         <div id="st-tab-history" class="st-panel" hidden>
           <div class="section-header" style="margin-top:4px;">
-            <h2 class="section-title">📋 我的兑换申请记录</h2>
-            <span class="section-hint">可查看发给谁与老师回复</span>
+            <h2 class="section-title">📋 兑换与申请历史记录</h2>
+            <span class="section-hint">查看审核进度与老师回复</span>
           </div>
           <div class="chip-scroll" id="student-history-filters">
             <button class="cat-chip active" data-hfilter="all">全部</button>
@@ -301,7 +376,7 @@
 
           <div class="card">
             <div class="card-header-row">
-              <h2 class="card-title">📜 星星流水</h2>
+              <h2 class="card-title">📜 已通过的加星明细</h2>
             </div>
             <div class="history-list" id="student-star-logs"></div>
           </div>
@@ -339,21 +414,24 @@
         <div class="card admin-profile-bar">
           <div class="admin-profile-info">
             <div class="admin-avatar" id="admin-avatar">👨‍🏫</div>
-            <div>
+            <div style="flex:1;min-width:0;">
               <div class="admin-name-row">
-                <strong id="admin-name">林老师</strong>
-                <span class="role-pill" id="admin-role-pill">老师</span>
+                <strong id="admin-name">管理员</strong>
+                <span class="role-pill" id="admin-role-pill">超级管理员</span>
               </div>
-              <div class="muted-text" id="admin-scope-desc">当前接收：发给我或全体老师的请求</div>
+              <div class="muted-text" id="admin-scope-desc">云端数据已连接 Supabase</div>
             </div>
+            <button class="btn ghost xs" id="open-my-account-btn">👤 我的账号</button>
           </div>
-          <div class="admin-controls-row">
+
+          <div class="admin-my-subjects-box">
+            <div class="form-label" style="margin-bottom:6px;">我负责的科目（可多选）：</div>
+            <div id="admin-my-subjects-wrap" class="multi-check-wrap"></div>
+          </div>
+
+          <div class="admin-controls-row" id="admin-super-mode-row" style="margin-top:10px;">
             <label class="inline-select-label">
-              <span>我负责的科目</span>
-              <select id="admin-subject-select" class="select sm-select"></select>
-            </label>
-            <label class="inline-select-label">
-              <span>记一笔模式</span>
+              <span>学生记一笔模式（超管设置）</span>
               <select id="admin-mode-select" class="select sm-select">
                 <option value="subject">按科目选择</option>
                 <option value="teacher">按老师选择</option>
@@ -365,7 +443,7 @@
         <!-- Admin Sub-Tab 1: 待审核请求 -->
         <div id="ad-tab-inbox" class="ad-panel active">
           <div class="card-header-row" style="margin-bottom:10px;">
-            <h2 class="section-title">📨 待处理申请</h2>
+            <h2 class="section-title">📨 待审核申请（加星前必须老师审核）</h2>
             <div class="mini-filter-group" id="admin-inbox-scope">
               <button class="filter-pill active" data-scope="mine">我的+全体</button>
               <button class="filter-pill" data-scope="all">全部</button>
@@ -384,7 +462,7 @@
 
         <!-- Admin Sub-Tab 2: 记一笔选项、科目与老师 -->
         <div id="ad-tab-options" class="ad-panel" hidden>
-          <div class="card">
+          <div class="card" id="admin-subjects-card">
             <div class="card-header-row">
               <h3 class="card-title">📚 科目管理</h3>
               <button class="btn primary sm" id="add-subject-btn">＋ 添加科目</button>
@@ -392,9 +470,12 @@
             <div id="admin-subjects-list" class="chip-manage-grid"></div>
           </div>
 
-          <div class="card">
+          <div class="card" id="admin-teachers-card">
             <div class="card-header-row">
-              <h3 class="card-title">👩‍🏫 老师与管理员账号</h3>
+              <div>
+                <h3 class="card-title">👩‍🏫 老师账号管理（仅超级管理员可见）</h3>
+                <p class="muted-text">支持给老师上传照片（不传用默认 Emoji）并多选负责科目</p>
+              </div>
               <button class="btn primary sm" id="add-teacher-btn">＋ 添加老师</button>
             </div>
             <div id="admin-teachers-list" class="manage-list"></div>
@@ -416,7 +497,7 @@
             <div class="card-header-row">
               <div>
                 <h3 class="card-title">🎁 礼物管理</h3>
-                <p class="muted-text">支持上传礼物照片（不传则用默认 emoji），并指定发送给某位老师或全体老师</p>
+                <p class="muted-text">支持上传礼物照片（不传则默认 Emoji），并指定由某位老师或全体老师审核</p>
               </div>
               <button class="btn coral sm" id="add-gift-btn">＋ 添加礼物</button>
             </div>
@@ -430,7 +511,7 @@
             <div class="card-header-row">
               <div>
                 <h3 class="card-title">🏆 挑战发布栏</h3>
-                <p class="muted-text">发布包含日期、要求和提交证据的挑战任务</p>
+                <p class="muted-text">任务要求和提交证据说明均为选填，可上传任务配图</p>
               </div>
               <button class="btn primary sm" id="add-challenge-btn">＋ 发布挑战</button>
             </div>
@@ -438,13 +519,13 @@
           </div>
         </div>
 
-        <!-- Admin Sub-Tab 5: 书本与学生 + 备份 -->
+        <!-- Admin Sub-Tab 5: 书本与学生（仅超级管理员） -->
         <div id="ad-tab-books" class="ad-panel" hidden>
           <div class="card">
             <div class="card-header-row">
               <div>
                 <h3 class="card-title">📖 书本（班级/分组）管理</h3>
-                <p class="muted-text">可自由修改每本书的名字，不再固定写“年级”</p>
+                <p class="muted-text">完全由机构自定义名称与封面</p>
               </div>
               <button class="btn primary sm" id="add-book-btn">＋ 新增书本</button>
             </div>
@@ -453,31 +534,19 @@
 
           <div class="card">
             <div class="card-header-row">
-              <h3 class="card-title">🪪 学生管理</h3>
+              <div>
+                <h3 class="card-title">🪪 学生档案管理</h3>
+                <p class="muted-text">支持上传学生照片（不传则用默认 Emoji），学生数据实时存至 Supabase</p>
+              </div>
               <button class="btn primary sm" id="add-student-btn">＋ 添加学生</button>
             </div>
             <div class="chip-scroll" id="admin-student-book-chips"></div>
             <div id="admin-students-list" class="manage-list"></div>
           </div>
-
-          <div class="card">
-            <h3 class="card-title" style="margin-bottom:6px;">💾 免费备份与换设备迁移</h3>
-            <p class="muted-text" style="margin-bottom:10px;">数据保存在当前设备浏览器中（永久免费）。换手机或电脑可导出文件或复制同步口令。</p>
-            <div class="backup-actions">
-              <button class="btn indigo sm" id="export-json-btn">⬇️ 导出备份</button>
-              <label class="btn mint sm file-label">
-                ⬆️ 导入备份
-                <input type="file" id="import-json-input" accept=".json,application/json" hidden />
-              </label>
-              <button class="btn primary sm" id="copy-code-btn">📋 复制同步口令</button>
-              <button class="btn ghost sm" id="import-code-btn">🔑 粘贴口令恢复</button>
-              <button class="btn danger sm" id="reset-all-btn">重置示例数据</button>
-            </div>
-          </div>
         </div>
 
         <!-- Admin Bottom Nav -->
-        <nav class="bottom-nav cols-5" aria-label="管理员导航">
+        <nav class="bottom-nav cols-5" id="admin-bottom-nav" aria-label="管理员导航">
           <button class="nav-btn active" data-ad-tab="inbox">
             <span class="nav-icon">📨</span>
             <span class="nav-label">待审核</span>
@@ -495,7 +564,7 @@
             <span class="nav-icon">🏆</span>
             <span class="nav-label">挑战发布</span>
           </button>
-          <button class="nav-btn" data-ad-tab="books">
+          <button class="nav-btn" data-ad-tab="books" id="ad-nav-books">
             <span class="nav-icon">📚</span>
             <span class="nav-label">书本学生</span>
           </button>
@@ -504,7 +573,7 @@
     </main>
   </div>
 
-  <!-- Padlock Login Modal (密码锁 UI + Keyboard Enter support) -->
+  <!-- Padlock Login Modal (密码锁 UI + Enter support) -->
   <div class="modal-backdrop" id="lock-modal" hidden>
     <div class="padlock-dialog" role="dialog" aria-modal="true" aria-labelledby="lock-modal-title">
       <button class="icon-btn round sm lock-close-btn" id="lock-modal-close" aria-label="关闭">✕</button>
@@ -516,17 +585,11 @@
         </div>
       </div>
 
-      <!-- Teacher selector and administrator email are shown according to account type -->
       <div id="lock-teacher-picker" class="form-group" hidden style="margin-bottom:10px;text-align:left;">
-        <label class="form-label" for="lock-teacher-select">选择登录账号（老师 / 管理员）</label>
+        <label class="form-label" for="lock-teacher-select">选择登录账号（老师 / 超级管理员）</label>
         <select id="lock-teacher-select" class="select"></select>
       </div>
-      <div id="lock-admin-email-wrap" class="form-group" hidden style="margin-bottom:10px;text-align:left;">
-        <label class="form-label" for="lock-admin-email">管理员邮箱</label>
-        <input id="lock-admin-email" class="input" type="email" autocomplete="username" placeholder="请输入管理员邮箱" />
-      </div>
 
-      <!-- Illustrated Animated Brass Padlock -->
       <div class="padlock-body-wrap" id="padlock-visual">
         <div class="padlock-shackle" id="padlock-shackle"></div>
         <div class="padlock-casing">
@@ -535,7 +598,7 @@
             <div class="keyhole-slot"></div>
           </div>
           <div class="padlock-digits" id="padlock-dots"></div>
-          <input type="password" id="padlock-input" class="padlock-input" inputmode="numeric" maxlength="4" placeholder="输入 4 位 PIN (按Enter登录)" autocomplete="off" />
+          <input type="password" id="padlock-input" class="padlock-input" placeholder="输入密码 (按Enter登录)" autocomplete="off" />
         </div>
       </div>
 
@@ -581,11 +644,9 @@
     </div>
   </div>
 
-  <!-- Toast Container -->
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./supabase-cloud-adapter.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
