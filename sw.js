@@ -1,4 +1,4 @@
-const CACHE_NAME = 'growhub-v2';
+const CACHE_NAME = 'star-house-school-v5';
 const ASSETS = [
   './',
   './index.html',
