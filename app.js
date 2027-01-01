@@ -771,11 +771,15 @@
     lockAdminEmailWrap.hidden = true;
     lockTeacherPicker.hidden = true;
     resetLockModal();
-  }
+  }s
 
   document.getElementById('open-admin-login-btn').addEventListener('click', openAdminLockModal);
   function openAdminLockModal() {
     lockContext = { mode: 'admin' };
+    console.log('当前 state.teachers：', state.teachers);
+console.log('管理员账号：', state.teachers.filter(t =>
+  t.role === 'admin' || t.role === 'super_admin'
+));
     lockTeacherSelect.innerHTML = state.teachers.map((t) =>
       `<option value="${escapeHtml(t.id)}">${escapeHtml(t.avatar)} ${escapeHtml(t.name)}（${t.role === 'admin' ? '管理员' : '老师'}）</option>`
     ).join('');
