@@ -213,12 +213,7 @@
       }
       parsed.settings = parsed.settings || { managementMode: 'subject' };
       parsed.subjects = Array.isArray(parsed.subjects) ? parsed.subjects : [];
-      parsed.teachers = Array.isArray(parsed.teachers) ? parsed.teachers.map((teacher) => ({
-        ...teacher,
-        subjectIds: Array.isArray(teacher.subjectIds)
-          ? [...new Set(teacher.subjectIds.filter(Boolean))]
-          : (teacher.subjectId ? [teacher.subjectId] : [])
-      })) : [];
+      parsed.teachers = Array.isArray(parsed.teachers) ? parsed.teachers : [];
       parsed.tasks = Array.isArray(parsed.tasks) ? parsed.tasks : [];
       parsed.gifts = Array.isArray(parsed.gifts) ? parsed.gifts : [];
       parsed.challenges = Array.isArray(parsed.challenges) ? parsed.challenges : [];
@@ -312,10 +307,7 @@
     if (!teacher) return false;
     if (req.targetType === 'all') return true;
     if (req.targetType === 'teacher') return req.targetTeacherId === teacher.id;
-    if (req.targetType === 'subject') {
-      const subjectIds = Array.isArray(teacher.subjectIds) ? teacher.subjectIds : (teacher.subjectId ? [teacher.subjectId] : []);
-      return subjectIds.includes(req.targetSubjectId);
-    }
+    if (req.targetType === 'subject') return req.targetSubjectId === teacher.subjectId;
     return true;
   }
 
@@ -779,53 +771,36 @@
     lockAdminEmailWrap.hidden = true;
     lockTeacherPicker.hidden = true;
     resetLockModal();
-  }
+  }s
 
   document.getElementById('open-admin-login-btn').addEventListener('click', openAdminLockModal);
   function openAdminLockModal() {
-  lockContext = { mode: 'admin' };
-
-  const teacherOptions = state.teachers.map((t) =>
-    `<option value="${escapeHtml(t.id)}">
-      ${escapeHtml(t.avatar || '👩‍🏫')} ${escapeHtml(t.name)}
-      （老师）
-    </option>`
-  ).join('');
-
-  lockTeacherSelect.innerHTML = `
-    ${teacherOptions}
-    <option value="__admin__">🔐 机构管理员（邮箱登录）</option>
-  `;
-
-  document.getElementById('lock-who-avatar').textContent = '🔐';
-  document.getElementById('lock-modal-title').textContent = '管理员 / 老师密码锁';
-  document.getElementById('lock-who-sub').textContent = '选择账号并输入密码，按 Enter 即可进入';
-  document.getElementById('lock-hint').textContent = '老师使用 4 位 PIN；管理员使用邮箱和 4 位 PIN';
-
-  lockTeacherPicker.hidden = false;
-  lockAdminEmailWrap.hidden = true;
-  lockAdminEmail.value = '';
-
-  updateAdminEmailVisibility();
-  resetLockModal();
-}
+    lockContext = { mode: 'admin' };
+    console.log('当前 state.teachers：', state.teachers);
+console.log('管理员账号：', state.teachers.filter(t =>
+  t.role === 'admin' || t.role === 'super_admin'
+));
+    lockTeacherSelect.innerHTML = state.teachers.map((t) =>
+      `<option value="${escapeHtml(t.id)}">${escapeHtml(t.avatar)} ${escapeHtml(t.name)}（${t.role === 'admin' ? '管理员' : '老师'}）</option>`
+    ).join('');
+    document.getElementById('lock-who-avatar').textContent = '🔐';
+    document.getElementById('lock-modal-title').textContent = '管理员 / 老师密码锁';
+    document.getElementById('lock-who-sub').textContent = '选择账号并输入密码，按 Enter 即可进入';
+    document.getElementById('lock-hint').textContent = '老师使用 4 位 PIN；管理员使用邮箱和 4 位 PIN';
+    lockTeacherPicker.hidden = false;
+    lockAdminEmailWrap.hidden = true;
+    lockAdminEmail.value = '';
+    updateAdminEmailVisibility();
+    resetLockModal();
+  }
 
   function updateAdminEmailVisibility() {
-  const selected = getTeacher(lockTeacherSelect.value);
-
-  const isAdmin =
-    lockTeacherSelect.value === '__admin__' ||
-    (selected && (
-      selected.role === 'admin' ||
-      selected.role === 'super_admin'
-    ));
-
-  lockAdminEmailWrap.hidden = !isAdmin;
-
-  if (isAdmin) {
-    lockAdminEmail.focus();
+    const selected = getTeacher(lockTeacherSelect.value);
+    const isAdmin = selected && (selected.role === 'admin' || selected.role === 'super_admin');
+    lockAdminEmailWrap.hidden = !isAdmin;
+    if (isAdmin) lockAdminEmail.focus();
   }
-}
+  lockTeacherSelect.addEventListener('change', updateAdminEmailVisibility);
 
   function resetLockModal() {
     lockInput.value = '';
@@ -859,39 +834,12 @@
         if (!selected) throw new Error('找不到学生资料');
         account = selected.code; role = 'student';
       } else {
-  const selectedId = lockTeacherSelect.value;
-  selected = getTeacher(selectedId);
-
-  const isAdmin =
-    selectedId === '__admin__' ||
-    (selected && (
-      selected.role === 'admin' ||
-      selected.role === 'super_admin'
-    ));
-
-  if (isAdmin) {
-    role = 'admin';
-    account = lockAdminEmail.value.trim().toLowerCase();
-
-    selected = selected || {
-      id: null,
-      name: '机构管理员',
-      avatar: '🔐',
-      role: 'admin'
-    };
-
-    if (!account) throw new Error('请输入管理员邮箱');
-  } else {
-    if (!selected) throw new Error('请先选择账号');
-
-    role = 'teupdateTeacheracher';
-    account = selected.email;
-
-    if (!account) {
-      throw new Error('该老师账号缺少登录邮箱，请联系管理员');
-    }
-  }
-}
+        selected = getTeacher(lockTeacherSelect.value);
+        if (!selected) throw new Error('请先选择账号');
+        role = selected.role === 'admin' || selected.role === 'super_admin' ? 'admin' : 'teacher';
+        account = role === 'admin' ? lockAdminEmail.value.trim() : selected.email;
+        if (!account) throw new Error(role === 'admin' ? '请输入管理员邮箱' : '该老师账号缺少登录邮箱，请联系管理员');
+      }
       if (!/^\d{4}$/.test(entered)) throw new Error('请输入 4 位数字 PIN');
       await window.GrowHubCloud.init();
       try {
@@ -1034,10 +982,7 @@
     const selWrap = document.getElementById('record-group-selector');
     selWrap.innerHTML = groups.map((g) => {
       const icon = mode === 'teacher' ? g.avatar : g.emoji;
-      const groupSubjectIds = Array.isArray(g.subjectIds) ? g.subjectIds : (g.subjectId ? [g.subjectId] : []);
-      const sub = mode === 'teacher'
-        ? (groupSubjectIds.map(id => getSubject(id)?.name).filter(Boolean).join('、') || '老师')
-        : '点击查看选项';
+      const sub = mode === 'teacher' ? (getSubject(g.subjectId)?.name || '老师') : '点击查看选项';
       const active = selectedRecordGroupId === g.id;
       return `
         <button class="sel-card ${active ? 'selected' : ''}" data-group-id="${escapeHtml(g.id)}">
@@ -1551,11 +1496,10 @@
   document.getElementById('admin-subject-select').addEventListener('change', (e) => {
     const tc = getTeacher(activeTeacherId);
     if (!tc) return;
-    tc.subjectIds = Array.isArray(tc.subjectIds) ? tc.subjectIds : (tc.subjectId ? [tc.subjectId] : []);
     tc.subjectId = e.target.value;
     saveState();
     renderAdminView();
-    showToast(`已切换当前科目为：${getSubject(tc.subjectId)?.name || ''}`, 'success');
+    showToast(`已切换负责科目为：${getSubject(tc.subjectId)?.name || ''}`, 'success');
   });
 
   document.getElementById('admin-mode-select').addEventListener('change', (e) => {
@@ -1579,14 +1523,11 @@
     document.getElementById('admin-avatar').textContent = tc.avatar;
     document.getElementById('admin-name').textContent = tc.name;
     document.getElementById('admin-role-pill').textContent = tc.role === 'admin' ? '超级管理员' : '老师';
-    const assignedSubjectIds = Array.isArray(tc.subjectIds) ? tc.subjectIds : (tc.subjectId ? [tc.subjectId] : []);
-    const assignedSubjects = state.subjects.filter(s => assignedSubjectIds.includes(s.id));
-    if (!assignedSubjectIds.includes(tc.subjectId)) tc.subjectId = assignedSubjectIds[0] || '';
-    document.getElementById('admin-scope-desc').textContent = `负责科目：${assignedSubjects.map(s => s.name).join('、') || '未选科目'} · 可接收发给我及全体老师的请求`;
+    document.getElementById('admin-scope-desc').textContent = `当前负责：${getSubject(tc.subjectId)?.name || '未选科目'} · 可接收发给我及全体老师的请求`;
 
-    document.getElementById('admin-subject-select').innerHTML = assignedSubjects.map((s) =>
+    document.getElementById('admin-subject-select').innerHTML = state.subjects.map((s) =>
       `<option value="${escapeHtml(s.id)}" ${tc.subjectId === s.id ? 'selected' : ''}>${escapeHtml(s.emoji)} ${escapeHtml(s.name)}</option>`
-    ).join('') || '<option value="">尚未分配科目</option>';
+    ).join('');
     document.getElementById('admin-mode-select').value = state.settings.managementMode || 'subject';
 
     const myPending = state.requests.filter((r) => r.status === 'pending' && requestMatchesTeacher(r, tc)).length;
@@ -1695,11 +1636,11 @@
         <div class="manage-emoji">${escapeHtml(t.avatar)}</div>
         <div class="manage-info">
           <div class="manage-title">${escapeHtml(t.name)} <span class="role-pill" style="font-size:10px;">${t.role === 'admin' ? '管理员' : '老师'}</span></div>
-          <div class="manage-meta">负责科目：${escapeHtml((Array.isArray(t.subjectIds) ? t.subjectIds : (t.subjectId ? [t.subjectId] : [])).map(id => getSubject(id)?.name).filter(Boolean).join('、') || '未选')}</div>
+          <div class="manage-meta">${t.role === 'admin' ? `管理员账号：${escapeHtml(t.email || '')} · 超级管理员` : `负责科目：${escapeHtml(getSubject(t.subjectId)?.name || '未选')}`}</div>
         </div>
         <div class="manage-btns">
-          <button class="btn ghost xs" data-edit-tc="${escapeHtml(t.id)}">编辑</button>
-          ${state.teachers.length > 1 && t.id !== activeTeacherId ? `<button class="btn danger xs" data-del-tc="${escapeHtml(t.id)}">删</button>` : ''}
+          ${t.role === 'admin' ? '<span class="role-pill">系统账号</span>' : `<button class="btn ghost xs" data-edit-tc="${escapeHtml(t.id)}">编辑</button>`}
+          ${t.role !== 'admin' && state.teachers.length > 1 && t.id !== activeTeacherId ? `<button class="btn danger xs" data-del-tc="${escapeHtml(t.id)}">删</button>` : ''}
         </div>
       </div>
     `).join('');
@@ -1770,193 +1711,41 @@
   }
 
   document.getElementById('add-teacher-btn').addEventListener('click', () => openTeacherModal(null));
- 
-function openTeacherModal(tc) {
-  let av = tc?.avatar || '👩‍🏫';
-
-  openModal({
-    title: tc ? '编辑老师/管理员' : '添加老师/管理员',
-    bodyHtml: `
-      <div class="form-row-2">
-        <div class="form-group">
-          <label class="form-label">姓名</label>
-          <input id="tc-name" class="input"
-            value="${escapeHtml(tc?.name || '')}"
-            placeholder="例如：张老师" />
+  function openTeacherModal(tc) {
+    let av = tc?.avatar || '👩‍🏫';
+    openModal({
+      title: tc ? '编辑老师/管理员' : '添加老师/管理员',
+      bodyHtml: `
+        <div class="form-row-2">
+          <div class="form-group"><label class="form-label">姓名</label><input id="tc-name" class="input" value="${escapeHtml(tc?.name || '')}" placeholder="例如：张老师" /></div>
+          <div class="form-group"><label class="form-label">登录密码</label><input id="tc-pin" class="input" value="${escapeHtml(tc?.pin || '1234')}" placeholder="数字或字母" /></div>
         </div>
-        <div class="form-group">
-          <label class="form-label">登录 PIN</label>
-          <input id="tc-pin" class="input"
-            type="password"
-            inputmode="numeric"
-            maxlength="4"
-            value=""
-            placeholder="${tc ? '留空则不修改 PIN' : '设置 4 位数字'}" />
+        <div class="form-row-2">
+          <div class="form-group"><label class="form-label">角色</label><select id="tc-role" class="select"><option value="teacher" ${tc?.role !== 'admin' ? 'selected' : ''}>老师</option><option value="admin" ${tc?.role === 'admin' ? 'selected' : ''}>超级管理员</option></select></div>
+          <div class="form-group"><label class="form-label">负责科目</label><select id="tc-sub" class="select">${state.subjects.map((s) => `<option value="${escapeHtml(s.id)}" ${tc?.subjectId === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}</select></div>
         </div>
-      </div>
-
-      <div class="form-row-2">
-  <div class="form-group">
-    <label class="form-label">角色</label>
-    <select id="tc-role" class="select">
-      <option value="teacher" ${tc?.role !== 'admin' ? 'selected' : ''}>老师</option>
-      <option value="admin" ${tc?.role === 'admin' ? 'selected' : ''}>超级管理员</option>
-    </select>
-  </div>
-
-  <div class="form-group">
-    <label class="form-label">负责科目（可多选）</label>
-    <div id="tc-subjects" class="tc-subjects">
-      ${state.subjects.map((s) => `
-        <label class="tc-subject-option">
-          <input
-            type="checkbox"
-            value="${escapeHtml(s.id)}"
-            ${(tc?.subjectIds || (tc?.subjectId ? [tc.subjectId] : [])).includes(s.id) ? 'checked' : ''}
-          >
-          <span>${escapeHtml(s.name)}</span>
-        </label>
-      `).join('')}
-    </div>
-  </div>
-</div>
-      <div class="form-group">
-        <label class="form-label">头像</label>
-        <div class="emoji-picker">
-          ${TEACHER_AVATARS.map((e) =>
-            `<button type="button"
-              class="emoji-opt ${e === av ? 'selected' : ''}"
-              data-e="${e}">${e}</button>`
-          ).join('')}
-        </div>
-      </div>
-    `,
-    footerButtons: [
-      {
-        label: '取消',
-        className: 'btn ghost',
-        onClick: (c) => c()
-      },
-      {
-        label: '保存',
-        className: 'btn primary',
-        onClick: async (c) => {
-          const name = document.getElementById('tc-name').value.trim();
-          const pin = document.getElementById('tc-pin').value.trim();
-          const role = document.getElementById('tc-role').value;
-          const subjectIds = [
-  ...document.querySelectorAll('#tc-subjects input[type="checkbox"]:checked')
-].map(input => input.value);
-          if (!name) return showToast('请输入姓名', 'warn');
-
-          if (pin && !/^\d{4}$/.test(pin)) {
-            return showToast('PIN 必须是 4 位数字', 'warn');
-          }
-
-          if (tc) {
-            if (!window.GrowHubCloud) {
-              return showToast('云端模块尚未加载', 'warn');
-            }
-
-            // 第一步：先保存老师基本资料及负责科目。
-            let savedTeacher;
-            try {
-              savedTeacher = await window.GrowHubCloud.updateTeacher(tc.id, {
-                name,
-                avatar: av,
-                subjectIds
-              });
-            } catch (error) {
-              console.error('update teacher failed', error);
-              return showToast(
-                '老师资料保存失败：' + (error.message || '未知错误'),
-                'warn'
-              );
-            }
-
-            // 云端基本资料已成功保存，先更新当前画面，避免后续刷新失败时误报保存失败。
-            const localTeacher = state.teachers.find(t => t.id === tc.id);
-            if (localTeacher) {
-              localTeacher.name = name;
-              localTeacher.avatar = av;
-              localTeacher.subjectIds = subjectIds;
-              // 注意：目前角色只更新本地状态，尚未写入 Supabase。
-              localTeacher.role = role;
-            } else if (savedTeacher) {
-              state.teachers.push({
-                id: tc.id,
-                name,
-                avatar: av,
-                subjectIds,
-                role
-              });
-            }
-            saveState();
-            c();
-            renderAdminView();
-            showToast('老师资料已保存到云端', 'success');
-
-            // 第二步：PIN 独立保存，失败时明确说明基本资料仍已保存。
-            if (pin) {
-              try {
-                await window.GrowHubCloud.resetUserPin(tc.id, pin);
-                showToast('老师 PIN 已更新', 'success');
-              } catch (pinError) {
-                console.error('reset teacher PIN failed', pinError);
-                showToast(
-                  '老师资料已保存，但 PIN 修改失败：' + (pinError.message || '未知错误'),
-                  'warn'
-                );
-              }
-            }
-
-            // 第三步：重新读取云端资料。读取失败不再覆盖前面已确认的保存结果。
-            try {
-              state = await window.GrowHubCloud.loadOrganizationState();
-              const refreshed = state.teachers.find(t => t.id === tc.id);
-              if (refreshed) {
-                // 角色目前仅保留本地显示；云端角色持久化尚未接入。
-                refreshed.role = role;
-              }
-              saveState();
-              renderAdminView();
-            } catch (refreshError) {
-              console.error('reload organization state failed', refreshError);
-              showToast(
-                '资料已保存，但重新读取云端资料失败。请稍后重新载入页面。',
-                'warn'
-              );
-            }
-
-          } else {
-            state.teachers.push({
-              id: uid('tc'),
-              name,
-              pin: pin || '1234',
-              role,
-              subjectIds,
-              avatar: av
-            });
-
-            saveState();
-            c();
-            renderAdminView();
+        <div class="form-group"><label class="form-label">头像</label><div class="emoji-picker">${TEACHER_AVATARS.map((e) => `<button type="button" class="emoji-opt ${e === av ? 'selected' : ''}" data-e="${e}">${e}</button>`).join('')}</div></div>
+      `,
+      footerButtons: [
+        { label: '取消', className: 'btn ghost', onClick: (c) => c() },
+        {
+          label: '保存', className: 'btn primary', onClick: (c) => {
+            const name = document.getElementById('tc-name').value.trim();
+            const pin = document.getElementById('tc-pin').value.trim() || '1234';
+            const role = document.getElementById('tc-role').value;
+            const subjectId = document.getElementById('tc-sub').value;
+            if (!name) return showToast('请输入姓名', 'warn');
+            if (tc) Object.assign(tc, { name, pin, role, subjectId, avatar: av });
+            else state.teachers.push({ id: uid('tc'), name, pin, role, subjectId, avatar: av });
+            saveState(); c(); renderAdminView();
           }
         }
-      }
-    ]
-  });
-
-  modalBody.querySelectorAll('[data-e]').forEach((b) => {
-    b.addEventListener('click', () => {
-      av = b.dataset.e;
-      modalBody.querySelectorAll('[data-e]').forEach((x) =>
-        x.classList.toggle('selected', x === b)
-      );
+      ]
     });
-  });
-}
-
+    modalBody.querySelectorAll('[data-e]').forEach((b) => b.addEventListener('click', () => {
+      av = b.dataset.e; modalBody.querySelectorAll('[data-e]').forEach((x) => x.classList.toggle('selected', x === b));
+    }));
+  }
 
   document.getElementById('add-task-btn').addEventListener('click', () => openTaskModal(null));
   function openTaskModal(tk) {
