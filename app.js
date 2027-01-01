@@ -771,7 +771,7 @@
     lockAdminEmailWrap.hidden = true;
     lockTeacherPicker.hidden = true;
     resetLockModal();
-  }s
+  }
 
   document.getElementById('open-admin-login-btn').addEventListener('click', openAdminLockModal);
   function openAdminLockModal() {
