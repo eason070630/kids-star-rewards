@@ -1632,11 +1632,11 @@
         <div class="manage-emoji">${escapeHtml(t.avatar)}</div>
         <div class="manage-info">
           <div class="manage-title">${escapeHtml(t.name)} <span class="role-pill" style="font-size:10px;">${t.role === 'admin' ? '管理员' : '老师'}</span></div>
-          <div class="manage-meta">负责科目：${escapeHtml(getSubject(t.subjectId)?.name || '未选')} · 密码：${escapeHtml(t.pin)}</div>
+          <div class="manage-meta">${t.role === 'admin' ? `管理员账号：${escapeHtml(t.email || '')} · 超级管理员` : `负责科目：${escapeHtml(getSubject(t.subjectId)?.name || '未选')}`}</div>
         </div>
         <div class="manage-btns">
-          <button class="btn ghost xs" data-edit-tc="${escapeHtml(t.id)}">编辑</button>
-          ${state.teachers.length > 1 && t.id !== activeTeacherId ? `<button class="btn danger xs" data-del-tc="${escapeHtml(t.id)}">删</button>` : ''}
+          ${t.role === 'admin' ? '<span class="role-pill">系统账号</span>' : `<button class="btn ghost xs" data-edit-tc="${escapeHtml(t.id)}">编辑</button>`}
+          ${t.role !== 'admin' && state.teachers.length > 1 && t.id !== activeTeacherId ? `<button class="btn danger xs" data-del-tc="${escapeHtml(t.id)}">删</button>` : ''}
         </div>
       </div>
     `).join('');

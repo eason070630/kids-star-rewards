@@ -107,11 +107,19 @@
 
   // Converts the current organization's relational data into the shape expected
   // by the new book UI. IDs remain database UUIDs so writes can use them directly.
+
+  async function loadOrganizationAdmins() {
+    const { data, error } = await client.functions.invoke('admin-list-users', { body: {} });
+    if (error) throw new Error(`读取管理员列表失败：${error.message}`);
+    if (data?.error) throw new Error(`读取管理员列表失败：${data.error}`);
+    return Array.isArray(data?.admins) ? data.admins : [];
+  }
+
   async function loadOrganizationState() {
     if (!sessionUser || !membership) throw new Error('请先登录');
     const org = membership.organization_id;
     const [bookRows, subjectRows, teacherRows, studentRows, optionRows,
-      rewardRows, challengeRows, behaviorRows, redemptionRows, submissionRows] = await Promise.all([
+      rewardRows, challengeRows, behaviorRows, redemptionRows, submissionRows, adminRows] = await Promise.all([
       rows(client.from('organization_books').select('*').eq('organization_id', org).eq('is_active', true).order('sort_order'), '读取书本失败'),
       rows(client.from('subjects').select('*').eq('organization_id', org).eq('is_active', true).order('name'), '读取科目失败'),
       rows(client.from('teacher_profiles').select('*').eq('organization_id', org).eq('is_active', true).order('full_name'), '读取老师失败'),
@@ -121,7 +129,8 @@
       rows(client.from('challenge_tasks').select('*').eq('organization_id', org).eq('is_active', true).order('created_at', { ascending: false }), '读取挑战失败'),
       rows(client.from('behavior_records').select('*').eq('organization_id', org).order('created_at', { ascending: false }), '读取表现记录失败'),
       rows(client.from('redemptions').select('*').eq('organization_id', org).order('created_at', { ascending: false }), '读取兑换申请失败'),
-      rows(client.from('challenge_submissions').select('*').eq('organization_id', org).order('created_at', { ascending: false }), '读取挑战提交失败')
+      rows(client.from('challenge_submissions').select('*').eq('organization_id', org).order('created_at', { ascending: false }), '读取挑战提交失败'),
+      membership.role === 'super_admin' ? loadOrganizationAdmins() : Promise.resolve([])
     ]);
 
     const recordsByStudent = new Map();
@@ -140,7 +149,10 @@
       settings: { managementMode:'subject' },
       books: bookRows.map(x => ({ id:x.id, name:x.name, desc:x.description || '', theme:x.theme || 'amber', emoji:x.emoji || '📚' })),
       subjects: subjectRows.map(x => ({ id:x.id, name:x.name, emoji:x.emoji || '📚' })),
-      teachers: teacherRows.map(x => ({ id:x.id, name:x.full_name, role:'teacher', avatar:x.avatar_url || '👩‍🏫', email:x.email })),
+      teachers: [
+        ...teacherRows.map(x => ({ id:x.id, name:x.full_name, role:'teacher', avatar:x.avatar_url || '👩‍🏫', email:x.email })),
+        ...adminRows.map(x => ({ id:x.user_id, name:x.display_name || x.email || '机构管理员', role:'admin', avatar:'🔐', email:x.email, subjectId:null }))
+      ],
       students: studentRows.map(x => ({ id:x.id, code:x.student_code, name:x.display_name, bookId:x.book_id || null,
         avatar:x.avatar_url || '🌟', stars:x.star_balance || 0, totalEarned:x.total_earned || 0,
         records:recordsByStudent.get(x.id) || [] })),
