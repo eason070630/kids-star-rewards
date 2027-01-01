@@ -107,30 +107,22 @@
 
   // Converts the current organization's relational data into the shape expected
   // by the new book UI. IDs remain database UUIDs so writes can use them directly.
-
-  async function loadOrganizationAdmins() {
-    const { data, error } = await client.functions.invoke('admin-list-users', { body: {} });
-    if (error) throw new Error(`读取管理员列表失败：${error.message}`);
-    if (data?.error) throw new Error(`读取管理员列表失败：${data.error}`);
-    return Array.isArray(data?.admins) ? data.admins : [];
-  }
-
   async function loadOrganizationState() {
     if (!sessionUser || !membership) throw new Error('请先登录');
     const org = membership.organization_id;
-    const [bookRows, subjectRows, teacherRows, studentRows, optionRows,
-      rewardRows, challengeRows, behaviorRows, redemptionRows, submissionRows, adminRows] = await Promise.all([
+const [bookRows, subjectRows, teacherRows, teacherSubjectRows, studentRows, optionRows,
+  rewardRows, challengeRows, behaviorRows, redemptionRows, submissionRows] = await Promise.all([
       rows(client.from('organization_books').select('*').eq('organization_id', org).eq('is_active', true).order('sort_order'), '读取书本失败'),
       rows(client.from('subjects').select('*').eq('organization_id', org).eq('is_active', true).order('name'), '读取科目失败'),
       rows(client.from('teacher_profiles').select('*').eq('organization_id', org).eq('is_active', true).order('full_name'), '读取老师失败'),
+      rows(client.from('teacher_subjects').select('*').eq('organization_id', org), '读取老师科目关系失败'),
       rows(client.from('student_profiles').select('*').eq('organization_id', org).order('display_name'), '读取学生失败'),
       rows(client.from('behavior_options').select('*').eq('organization_id', org).eq('is_active', true).order('sort_order'), '读取表现选项失败'),
       rows(client.from('reward_items').select('*').eq('organization_id', org).eq('is_active', true).order('created_at'), '读取礼物失败'),
       rows(client.from('challenge_tasks').select('*').eq('organization_id', org).eq('is_active', true).order('created_at', { ascending: false }), '读取挑战失败'),
       rows(client.from('behavior_records').select('*').eq('organization_id', org).order('created_at', { ascending: false }), '读取表现记录失败'),
       rows(client.from('redemptions').select('*').eq('organization_id', org).order('created_at', { ascending: false }), '读取兑换申请失败'),
-      rows(client.from('challenge_submissions').select('*').eq('organization_id', org).order('created_at', { ascending: false }), '读取挑战提交失败'),
-      membership.role === 'super_admin' ? loadOrganizationAdmins() : Promise.resolve([])
+      rows(client.from('challenge_submissions').select('*').eq('organization_id', org).order('created_at', { ascending: false }), '读取挑战提交失败')
     ]);
 
     const recordsByStudent = new Map();
@@ -149,11 +141,17 @@
       settings: { managementMode:'subject' },
       books: bookRows.map(x => ({ id:x.id, name:x.name, desc:x.description || '', theme:x.theme || 'amber', emoji:x.emoji || '📚' })),
       subjects: subjectRows.map(x => ({ id:x.id, name:x.name, emoji:x.emoji || '📚' })),
-      teachers: [
-        ...teacherRows.map(x => ({ id:x.id, name:x.full_name, role:'teacher', avatar:x.avatar_url || '👩‍🏫', email:x.email })),
-        ...adminRows.map(x => ({ id:x.user_id, name:x.display_name || x.email || '机构管理员', role:'admin', avatar:'🔐', email:x.email, subjectId:null }))
-      ],
-      students: studentRows.map(x => ({ id:x.id, code:x.student_code, name:x.display_name, bookId:x.book_id || null,
+teachers: teacherRows.map(x => ({
+  id: x.id,
+  name: x.full_name,
+  role: 'teacher',
+  avatar: x.avatar_url || '👩‍🏫',
+  subjectIds: teacherSubjectRows
+    .filter(ts => ts.teacher_id === x.id)
+    .map(ts => ts.subject_id),
+  email: x.email
+})),
+     students: studentRows.map(x => ({ id:x.id, code:x.student_code, name:x.display_name, bookId:x.book_id || null,
         avatar:x.avatar_url || '🌟', stars:x.star_balance || 0, totalEarned:x.total_earned || 0,
         records:recordsByStudent.get(x.id) || [] })),
       tasks: optionRows.map(x => ({ id:x.id, title:x.title, emoji:x.emoji || '✨', stars:0,
@@ -255,6 +253,7 @@
   }
 
   async function updateStudent(id, data) {
+    
     if (!sessionUser || !membership || membership.role !== 'super_admin') throw new Error('只有机构管理员可以修改学生资料');
     const update = {
       display_name: required(String(data.name || '').trim(), '学生姓名'),
@@ -270,7 +269,67 @@
     if (!saved) throw new Error('没有找到该学生，资料未保存');
     return saved;
   }
+  async function updateTeacher(id, data) {
+  if (!sessionUser || !membership || membership.role !== 'super_admin') {
+    throw new Error('只有机构管理员可以修改老师资料');
+  }
 
+  const org = membership.organization_id;
+
+  const update = {
+    full_name: required(String(data.name || '').trim(), '老师姓名'),
+    avatar_url: data.avatar || null,
+    updated_at: new Date().toISOString()
+  };
+
+  // 1. 更新老师基本资料
+  const { data: saved, error } = await client.from('teacher_profiles')
+    .update(update)
+    .eq('id', id)
+    .eq('organization_id', org)
+    .select('id, full_name, avatar_url')
+    .single();
+
+  if (error) throw new Error(`保存老师资料失败：${error.message}`);
+  if (!saved) throw new Error('没有找到该老师，资料未保存');
+
+  // 2. 取得最新选择的科目 ID
+  const subjectIds = [...new Set(
+    (Array.isArray(data.subjectIds) ? data.subjectIds : [])
+      .filter(Boolean)
+  )];
+
+  // 3. 删除老师旧的科目关联
+  const { error: deleteError } = await client.from('teacher_subjects')
+    .delete()
+    .eq('teacher_id', id)
+    .eq('organization_id', org);
+
+  if (deleteError) {
+    throw new Error(`更新老师科目失败：${deleteError.message}`);
+  }
+
+  // 4. 保存新的科目关联
+  if (subjectIds.length > 0) {
+    const newRelations = subjectIds.map(subjectId => ({
+      teacher_id: id,
+      subject_id: subjectId,
+      organization_id: org
+    }));
+
+    const { error: insertError } = await client.from('teacher_subjects')
+      .insert(newRelations);
+
+    if (insertError) {
+      throw new Error(`保存老师科目失败：${insertError.message}`);
+    }
+  }
+
+  return {
+    ...saved,
+    subjectIds
+  };
+}
   async function uploadImage(file, folder = 'uploads') {
     if (!(file instanceof File)) throw new Error('请选择图片');
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('只支持 JPG、PNG、WebP 图片');
@@ -284,7 +343,7 @@
   }
 
   window.GrowHubCloud = Object.freeze({ init, signIn, initializeAdminPin, resetUserPin, signOut, refreshMembership,
-    loadOrganizationState, updateStudent, submitBehaviorOption, submitCustomBehavior, reviewBehavior, reviewCustomBehavior, requestRedemption,
+    loadOrganizationState, updateStudent,updateTeacher, submitBehaviorOption, submitCustomBehavior, reviewBehavior, reviewCustomBehavior, requestRedemption,
     reviewRedemption, submitChallenge, reviewChallenge, uploadImage,
     get client(){ return client; }, get user(){ return sessionUser; }, get membership(){ return membership; } });
 })();
