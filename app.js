@@ -1858,40 +1858,74 @@ function openTeacherModal(tc) {
               return showToast('云端模块尚未加载', 'warn');
             }
 
+            // 第一步：先保存老师基本资料及负责科目。
+            let savedTeacher;
             try {
-              await window.GrowHubCloud.updateTeacher(tc.id, {
+              savedTeacher = await window.GrowHubCloud.updateTeacher(tc.id, {
                 name,
                 avatar: av,
                 subjectIds
               });
-
-              if (pin) {
-                try {
-                  await window.GrowHubCloud.resetUserPin(tc.id, pin);
-                } catch (pinError) {
-                  state = await window.GrowHubCloud.loadOrganizationState();
-                  saveState();
-                  renderAdminView();
-                  c();
-                  return showToast(
-                    '老师资料已保存，但 PIN 修改失败：' + pinError.message,
-                    'warn'
-                  );
-                }
-              }
-
-              state = await window.GrowHubCloud.loadOrganizationState();
-
-              const refreshed = state.teachers.find(t => t.id === tc.id);
-              if (refreshed) refreshed.role = role;
-
-              saveState();
-              c();
-              renderAdminView();
-              showToast('老师资料已保存', 'success');
-
             } catch (error) {
-              showToast(error.message || '保存失败', 'warn');
+              console.error('update teacher failed', error);
+              return showToast(
+                '老师资料保存失败：' + (error.message || '未知错误'),
+                'warn'
+              );
+            }
+
+            // 云端基本资料已成功保存，先更新当前画面，避免后续刷新失败时误报保存失败。
+            const localTeacher = state.teachers.find(t => t.id === tc.id);
+            if (localTeacher) {
+              localTeacher.name = name;
+              localTeacher.avatar = av;
+              localTeacher.subjectIds = subjectIds;
+              // 注意：目前角色只更新本地状态，尚未写入 Supabase。
+              localTeacher.role = role;
+            } else if (savedTeacher) {
+              state.teachers.push({
+                id: tc.id,
+                name,
+                avatar: av,
+                subjectIds,
+                role
+              });
+            }
+            saveState();
+            c();
+            renderAdminView();
+            showToast('老师资料已保存到云端', 'success');
+
+            // 第二步：PIN 独立保存，失败时明确说明基本资料仍已保存。
+            if (pin) {
+              try {
+                await window.GrowHubCloud.resetUserPin(tc.id, pin);
+                showToast('老师 PIN 已更新', 'success');
+              } catch (pinError) {
+                console.error('reset teacher PIN failed', pinError);
+                showToast(
+                  '老师资料已保存，但 PIN 修改失败：' + (pinError.message || '未知错误'),
+                  'warn'
+                );
+              }
+            }
+
+            // 第三步：重新读取云端资料。读取失败不再覆盖前面已确认的保存结果。
+            try {
+              state = await window.GrowHubCloud.loadOrganizationState();
+              const refreshed = state.teachers.find(t => t.id === tc.id);
+              if (refreshed) {
+                // 角色目前仅保留本地显示；云端角色持久化尚未接入。
+                refreshed.role = role;
+              }
+              saveState();
+              renderAdminView();
+            } catch (refreshError) {
+              console.error('reload organization state failed', refreshError);
+              showToast(
+                '资料已保存，但重新读取云端资料失败。请稍后重新载入页面。',
+                'warn'
+              );
             }
 
           } else {
