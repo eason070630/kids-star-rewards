@@ -775,32 +775,49 @@
 
   document.getElementById('open-admin-login-btn').addEventListener('click', openAdminLockModal);
   function openAdminLockModal() {
-    lockContext = { mode: 'admin' };
-    console.log('当前 state.teachers：', state.teachers);
-console.log('管理员账号：', state.teachers.filter(t =>
-  t.role === 'admin' || t.role === 'super_admin'
-));
-    lockTeacherSelect.innerHTML = state.teachers.map((t) =>
-      `<option value="${escapeHtml(t.id)}">${escapeHtml(t.avatar)} ${escapeHtml(t.name)}（${t.role === 'admin' ? '管理员' : '老师'}）</option>`
-    ).join('');
-    document.getElementById('lock-who-avatar').textContent = '🔐';
-    document.getElementById('lock-modal-title').textContent = '管理员 / 老师密码锁';
-    document.getElementById('lock-who-sub').textContent = '选择账号并输入密码，按 Enter 即可进入';
-    document.getElementById('lock-hint').textContent = '老师使用 4 位 PIN；管理员使用邮箱和 4 位 PIN';
-    lockTeacherPicker.hidden = false;
-    lockAdminEmailWrap.hidden = true;
-    lockAdminEmail.value = '';
-    updateAdminEmailVisibility();
-    resetLockModal();
-  }
+  lockContext = { mode: 'admin' };
+
+  const teacherOptions = state.teachers.map((t) =>
+    `<option value="${escapeHtml(t.id)}">
+      ${escapeHtml(t.avatar || '👩‍🏫')} ${escapeHtml(t.name)}
+      （老师）
+    </option>`
+  ).join('');
+
+  lockTeacherSelect.innerHTML = `
+    ${teacherOptions}
+    <option value="__admin__">🔐 机构管理员（邮箱登录）</option>
+  `;
+
+  document.getElementById('lock-who-avatar').textContent = '🔐';
+  document.getElementById('lock-modal-title').textContent = '管理员 / 老师密码锁';
+  document.getElementById('lock-who-sub').textContent = '选择账号并输入密码，按 Enter 即可进入';
+  document.getElementById('lock-hint').textContent = '老师使用 4 位 PIN；管理员使用邮箱和 4 位 PIN';
+
+  lockTeacherPicker.hidden = false;
+  lockAdminEmailWrap.hidden = true;
+  lockAdminEmail.value = '';
+
+  updateAdminEmailVisibility();
+  resetLockModal();
+}
 
   function updateAdminEmailVisibility() {
-    const selected = getTeacher(lockTeacherSelect.value);
-    const isAdmin = selected && (selected.role === 'admin' || selected.role === 'super_admin');
-    lockAdminEmailWrap.hidden = !isAdmin;
-    if (isAdmin) lockAdminEmail.focus();
+  const selected = getTeacher(lockTeacherSelect.value);
+
+  const isAdmin =
+    lockTeacherSelect.value === '__admin__' ||
+    (selected && (
+      selected.role === 'admin' ||
+      selected.role === 'super_admin'
+    ));
+
+  lockAdminEmailWrap.hidden = !isAdmin;
+
+  if (isAdmin) {
+    lockAdminEmail.focus();
   }
-  lockTeacherSelect.addEventListener('change', updateAdminEmailVisibility);
+}
 
   function resetLockModal() {
     lockInput.value = '';
@@ -834,12 +851,39 @@ console.log('管理员账号：', state.teachers.filter(t =>
         if (!selected) throw new Error('找不到学生资料');
         account = selected.code; role = 'student';
       } else {
-        selected = getTeacher(lockTeacherSelect.value);
-        if (!selected) throw new Error('请先选择账号');
-        role = selected.role === 'admin' || selected.role === 'super_admin' ? 'admin' : 'teacher';
-        account = role === 'admin' ? lockAdminEmail.value.trim() : selected.email;
-        if (!account) throw new Error(role === 'admin' ? '请输入管理员邮箱' : '该老师账号缺少登录邮箱，请联系管理员');
-      }
+  const selectedId = lockTeacherSelect.value;
+  selected = getTeacher(selectedId);
+
+  const isAdmin =
+    selectedId === '__admin__' ||
+    (selected && (
+      selected.role === 'admin' ||
+      selected.role === 'super_admin'
+    ));
+
+  if (isAdmin) {
+    role = 'admin';
+    account = lockAdminEmail.value.trim().toLowerCase();
+
+    selected = selected || {
+      id: null,
+      name: '机构管理员',
+      avatar: '🔐',
+      role: 'admin'
+    };
+
+    if (!account) throw new Error('请输入管理员邮箱');
+  } else {
+    if (!selected) throw new Error('请先选择账号');
+
+    role = 'teacher';
+    account = selected.email;
+
+    if (!account) {
+      throw new Error('该老师账号缺少登录邮箱，请联系管理员');
+    }
+  }
+}
       if (!/^\d{4}$/.test(entered)) throw new Error('请输入 4 位数字 PIN');
       await window.GrowHubCloud.init();
       try {
